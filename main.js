@@ -591,7 +591,7 @@ function cancelMode() {
   mode = "";
   notice = 0;
   cursor.visible = false;
-  $("#actions .active")?.classList.remove("active");
+  $("footer .active")?.classList.remove("active");
 }
 function select(next, site = null) {
   cancelMode();
@@ -634,11 +634,22 @@ function menu() {
     (stage + 1) +
     "</small>" +
     ages[stage];
-  let actions = $("#actions");
+  const actions = $("#actions"),
+    shop = $("#shop");
+  shop.replaceChildren();
+  shop.dataset.empty =
+    building?.type === "site"
+      ? "Construction in progress"
+      : sel.length
+        ? "Select a worker or building for purchases"
+        : "Select a building to recruit or upgrade";
   actions.replaceChildren();
   const unit = (k) => "unit" + stage + k;
   const price = (n, type = "food") => n + " " + picture(type, type);
-  function action(icon, name, label, tip, fn) {
+  function purchase(icon, name, label, tip, fn) {
+    action(icon, name, label, tip, fn, shop);
+  }
+  function action(icon, name, label, tip, fn, panel = actions) {
     const b = document.createElement("button");
     b.innerHTML =
       "<i>" + picture(icon) + "</i>" + name + "<small>" + label + "</small>";
@@ -651,7 +662,12 @@ function menu() {
       fn();
       if (mode) b.classList.add("active");
     };
-    actions.append(b);
+    if (panel === shop) {
+      const description = document.createElement("span");
+      description.textContent = tip;
+      b.insertBefore(description, b.lastChild);
+    }
+    panel.append(b);
   }
   function target(name, msg) {
     return () => {
@@ -661,7 +677,7 @@ function menu() {
   }
   function recruit(k) {
     const taken = k >= 2 && units.some((u) => u.kind === k);
-    action(
+    purchase(
       unit(k),
       ["Worker", "Guard", ...heroes[stage]][k],
       taken ? "Joined" : price([15, 25, 35, 35][k]),
@@ -693,7 +709,7 @@ function menu() {
   if (building) {
     if (building === camp) {
       recruit(0);
-      action(
+      purchase(
         "gather",
         "Baskets",
         baskets ? "Learned" : price(25, "wood"),
@@ -710,7 +726,7 @@ function menu() {
       );
     } else if (building === lodge) {
       recruit(1);
-      action(
+      purchase(
         "training",
         "Training",
         training ? "Learned" : price(30, "wood"),
@@ -743,7 +759,7 @@ function menu() {
       !planet &&
       (building === camp || (building === sites.at(-1) && tech > stage))
     ) {
-      action(
+      purchase(
         stage === 3 ? "compass" : "unit" + (stage + 1) + "0",
         stage === 3 ? "Launch" : "Evolve",
         price(60) + " " + price(50, "wood"),
@@ -780,7 +796,7 @@ function menu() {
       () => order(pending()),
     );
   else if (workers.length)
-    action(
+    purchase(
       "house" + (stage + planet),
       "Build",
       tech > stage + planet ? "Built" : price(40, "wood"),
@@ -793,14 +809,14 @@ function menu() {
           ),
     );
   if (workers.length)
-    action("seed", "Plant", price(1, "seed"), "Plant a palm", () =>
+    purchase("seed", "Plant", price(1, "seed"), "Plant a palm", () =>
       seeds
         ? target("Plant", "Choose clear grass")()
         : say("Fell a palm to earn seeds"),
     );
   action("compass", "Explore", "Patrol", "Scout the island perimeter", explore);
   if (workers.length)
-    action(
+    purchase(
       unit(1),
       "Arm",
       price(workers.filter((u) => !u.down).length * 10),
@@ -1115,13 +1131,6 @@ function hud() {
   html(
     "#details",
     `<div class="bar"><div style="width:${fraction * 100}%"></div></div>${building ? Math.floor(100 * fraction) + "%" : u ? total + " / " + sel.length * 100 + " HP" : ""}<div class="state">${status}</div>`,
-  );
-  html(
-    "#roster",
-    sel
-      .slice(0, 12)
-      .map((v) => picture("unit" + stage + v.kind))
-      .join(""),
   );
   html(
     "#selection",
