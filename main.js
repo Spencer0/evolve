@@ -1,3 +1,4 @@
+import { outline } from "./outline";
 import "./style.css";
 import * as T from "three";
 import {
@@ -41,7 +42,9 @@ sun.shadow.normalBias = 0.024;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffdba2, 1.68));
 const up = new V(0, 1, 0);
 const picture = (id, alt = "") =>
-  `<img src="./icons/${id}.${["compass", "training", "flag", "stop"].includes(id) ? "svg" : "png"}" alt="${alt}">`;
+  `<img src="./icons/${id}.${["seed", "compass", "training", "flag", "stop"].includes(id) ? "svg" : "png"}" alt="${alt}">`;
+let seeds = 0,
+  treeModel;
 let yaw = 0,
   pitch = 0.865,
   orbit,
@@ -85,8 +88,8 @@ function camera() {
   Object.assign(cam, {
     left: -w / 2,
     right: w / 2,
-    top: h / 2,
-    bottom: -h / 2,
+    top: h * 0.43,
+    bottom: -h * 0.57,
   });
   cam.position
     .copy(center)
@@ -138,6 +141,8 @@ function dress(u) {
   Object.assign(u, character(u.g, stage, u.kind));
 }
 function world() {
+  hover = null;
+  for (let n of [...nodes, camp, lodge]) n.g?.removeFromParent();
   terrain?.removeFromParent();
   fire?.removeFromParent();
   boss?.g.removeFromParent();
@@ -146,10 +151,17 @@ function world() {
   sites = [];
   flames = [];
   let land = island(planet);
+  let template = group(scene);
+  plant(template, "wood");
+  treeModel = bake(template);
+  treeModel.removeFromParent();
   function node(x, z, type, s = 1) {
-    let g = group(land, x, 0, z);
+    if (type === "wood") return addTree(point(x, z), s, 1);
+    let g = group(scene);
     plant(g, type, s);
-    nodes.push({ p: point(x, z), type, s });
+    g = bake(g);
+    g.position.set(x, 0, z);
+    nodes.push({ g, p: point(x, z), type, s });
   }
   for (let [x, z] of [
     [-7, -2],
@@ -182,10 +194,13 @@ function world() {
       r = 14 + rand() * 10;
     part(land, 0x879394, r * Math.sin(a), 0, r * Math.cos(a), 1, rand() * 2, 1);
   }
-  hut(group(land, -1.6, 0, -1.8), 0);
-  let tent = group(land, 1.5, 0, -2.3);
-  tent.scale.setScalar(0.74);
-  hut(tent, 1);
+  for (const home of [camp, lodge]) {
+    let g = group(scene);
+    if (home === lodge) g.scale.setScalar(0.74);
+    hut(g, home === camp ? 0 : 1);
+    home.g = bake(g);
+    home.g.position.copy(home.p);
+  }
   for (let j = 0; j < 10; j++)
     part(
       land,
@@ -238,7 +253,10 @@ function say(msg) {
   notice = performance.now() + 2800;
 }
 function order(t, group = sel) {
-  if (t.type && t !== boss) group = group.filter(canGather);
+  if (t.type === "site") group = group.filter((u) => !u.kind && !u.down);
+  else if (t.type && t !== boss) group = group.filter(canGather);
+  if (t.type === "wood" && (t.growth < 1 || t.fall))
+    return say("Wait for the palm to mature");
   if (!group.length) {
     say("Select a worker to gather or a unit to command");
     return;
@@ -248,7 +266,10 @@ function order(t, group = sel) {
     let angle = (i * tau) / group.length,
       r = group.length === 1 ? 0 : Math.sqrt(group.length) * 0.56;
     u.offset = point(Math.sin(angle), Math.cos(angle)).multiplyScalar(
-      Math.max(t === boss ? 2.4 : 1.55, group.length * 0.19),
+      Math.max(
+        t === boss ? 2.4 : t.type === "site" ? 2.02 : 1.55,
+        group.length * 0.19,
+      ),
     );
     u.task = t.type
       ? t
@@ -274,6 +295,14 @@ function step(u, dt) {
     return;
   }
   if (u.p.length() < 5) u.hp = Math.min(100, u.hp + dt * 6);
+  if (t?.fall) {
+    const next = nodes
+      .filter((n) => n.type === "wood" && n.growth === 1 && !n.fall)
+      .sort((a, b) => dist(a.p, u.p) - dist(b.p, u.p))[0];
+    u.task = t = next || null;
+    u.wait = 0;
+  }
+  if (t?.type === "site" && t.progress >= 1) t = u.task = null;
   if (t === boss && !boss.hp) t = u.task = null;
   let target = u.load ? new V() : t?.type ? t.p.clone().add(u.offset) : t?.p;
   let walking = false,
@@ -323,6 +352,9 @@ function step(u, dt) {
         food += 50;
         say("Mammoth defeated  •  +50 fruit");
       }
+    } else if (t.type === "site") {
+      working = true;
+      workOn(t, dt);
     } else if (t.type) {
       working = true;
       u.wait += dt;
@@ -330,6 +362,16 @@ function step(u, dt) {
         u.wait = 0;
         u.load = t.type;
         u.amount = (u.kind === 3 ? 14 : 6) + (baskets ? 4 : 0) + stage * 2;
+        if (t.type === "wood") {
+          u.amount = Math.min(u.amount, t.wood);
+          t.wood -= u.amount;
+          if (!t.wood) {
+            t.fall = 0.001;
+            seeds++;
+            if (hover === t) hover = null;
+            say("Palm felled • +1 seed");
+          }
+        }
         u.cargo = part(
           u.g,
           t.type === "food" ? 0xff4115 : 0x99512c,
@@ -355,6 +397,13 @@ function step(u, dt) {
     : walking
       ? 0.16
       : 0;
+  u.arms.forEach((arm, i) => {
+    arm.rotation.x = working
+      ? -1.3 + 0.73 * Math.sin(time * 10 + i * 0.4)
+      : walking
+        ? -0.55 * Math.sin(time * 14 + i * Math.PI)
+        : 0;
+  });
   u.legs.forEach(
     (l, i) =>
       (l.rotation.x = walking ? Math.sin(time * 14 + i * Math.PI) * 0.8 : 0),
@@ -386,7 +435,49 @@ function hire(k) {
     menu();
   }
 }
+function addTree(p, s, growth) {
+  const g = treeModel.clone();
+  g.position.copy(p);
+  g.scale.setScalar(s * (0.12 + 0.88 * growth));
+  scene.add(g);
+  nodes.push({ g, p, s, growth, type: "wood", wood: 48, fall: 0 });
+}
+function replant(p) {
+  if (!seeds) return say("Harvest a whole palm for a seed");
+  if (
+    p.length() < 4.7 ||
+    p.length() > 22 ||
+    [...nodes, ...sites].some((n) => dist(p, n.p) < (n.name ? 2.8 : 1.8))
+  )
+    return say("Choose clear grass outside camp");
+  seeds--;
+  addTree(p, 1.15, 0);
+  cancelMode();
+  say("Palm planted • Matures in 20 seconds");
+}
+function forest(dt) {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    if (n.type !== "wood") continue;
+    n.growth = Math.min(1, n.growth + dt / 20);
+    const size = n.s * (0.12 + 0.88 * n.growth) * (0.48 + (0.52 * n.wood) / 48);
+    n.g.scale.setScalar(T.MathUtils.damp(n.g.scale.x, size, 6, dt));
+    if (n.fall) {
+      n.fall += dt;
+      n.g.rotation.z = Math.min(1, n.fall * n.fall) * 1.55;
+      n.g.position.y = -Math.max(0, n.fall - 1) * 2;
+      if (n.fall > 1.6) {
+        n.g.removeFromParent();
+        nodes.splice(i, 1);
+      }
+    }
+  }
+}
+const pending = () => sites.find((s) => s.progress < 1);
 function build(p) {
+  if (pending() || tech > stage + planet) return;
+  if (!sel.some((u) => !u.kind && !u.down))
+    return say("Select an available worker");
   if (planet && boss.hp) return say("Defeat the guardian first");
   if (
     p.length() < 4.7 ||
@@ -396,11 +487,71 @@ function build(p) {
     return say("Choose open ground 5–11 steps from camp");
   if (!cost(0, 40)) return;
   let g = group(scene, p.x, 0, p.z);
-  hut(g, stage + planet + 1);
-  sites.push({ g, p, name: houses[stage + planet] });
-  g.scale.setScalar(0.01);
+  let model = group(g),
+    scaffold = group(g);
+  hut(model, stage + planet + 1);
+  for (let j = 0; j < 8; j++) {
+    let pole = group(scaffold);
+    pole.rotation.y = (j * tau) / 8;
+    part(pole, 0x87512c, 0, 0.87, 1.68, 0.073, 0.87, 0.073, 1);
+    for (let y of [0.32, 1.45])
+      part(pole, 0xd59e51, 0, y, 1.54, 0.68, 0.065, 0.075, 3);
+  }
+  let site = {
+    g,
+    p,
+    model,
+    scaffold,
+    type: "site",
+    name: houses[stage + planet],
+    progress: 0,
+  };
+  site.pieces = [];
+  model.traverse((m) => {
+    if (!m.isMesh) return;
+    const y = m.position.y;
+    const start =
+      y < 1.26
+        ? 0
+        : y < 1.55
+          ? 0.27
+          : y < 2.32
+            ? 0.38
+            : y < 2.68
+              ? 0.55
+              : y < 2.99
+                ? 0.68
+                : 0.84;
+    site.pieces.push({ m, y, height: m.scale.y, start });
+  });
+  sites.push(site);
+  model.visible = false;
+  order(site);
+  menu();
+  say("Workers assigned • Right-click the site to add builders");
+}
+function workOn(site, dt) {
+  site.progress = Math.min(1, site.progress + dt / 12);
+  site.model.visible = true;
+  for (const { m, y, height, start } of site.pieces) {
+    const f = T.MathUtils.smoothstep(
+      site.progress,
+      start,
+      start + (start === 0 ? 0.38 : 0.155),
+    );
+    m.visible = f > 0;
+    m.scale.y = height * f;
+    m.position.y = y - height * (1 - f);
+  }
+  site.scaffold.scale.y = 0.65 + 0.65 * site.progress;
+  if (site.progress < 1) return;
+  site.scaffold.removeFromParent();
+  site.pieces = null;
+  site.type = null;
   tech++;
-  select([], sites.at(-1));
+  for (let u of units) if (u.task === site) u.task = null;
+  menu();
+  say(site.name + " complete • Select it to recruit");
   if (planet) {
     won = true;
     say("Beacon online • Two worlds united!");
@@ -523,6 +674,22 @@ function menu() {
       taken ? null : () => hire(k),
     );
   }
+  if (building?.type === "site") {
+    action(
+      "unit" + stage + "0",
+      "Assign",
+      "Worker",
+      "Send a nearby worker",
+      () => {
+        let worker = units
+          .filter((u) => !u.kind && !u.down && u.task !== building)
+          .sort((a, b) => dist(a.p, building.p) - dist(b.p, building.p))[0];
+        if (worker) order(building, [worker]);
+        else say("No other worker available");
+      },
+    );
+    return;
+  }
   if (building) {
     if (building === camp) {
       recruit(0);
@@ -604,7 +771,15 @@ function menu() {
       "Harvest fruit or wood",
       target("Gather", "Choose fruit or a palm tree"),
     );
-  if (workers.length)
+  if (workers.length && pending())
+    action(
+      "house" + (stage + planet),
+      "Assist",
+      "Build",
+      "Resume construction",
+      () => order(pending()),
+    );
+  else if (workers.length)
     action(
       "house" + (stage + planet),
       "Build",
@@ -616,6 +791,12 @@ function menu() {
             "Build",
             "Place the " + houses[stage + planet] + " on open ground near camp",
           ),
+    );
+  if (workers.length)
+    action("seed", "Plant", price(1, "seed"), "Plant a palm", () =>
+      seeds
+        ? target("Plant", "Choose clear grass")()
+        : say("Fell a palm to earn seeds"),
     );
   action("compass", "Explore", "Patrol", "Scout the island perimeter", explore);
   if (workers.length)
@@ -671,8 +852,16 @@ function hit(e) {
       ) ||
       (boss.hp && near(boss, 1.4, 2.4)
         ? boss
-        : nodes.find((n) =>
-            near(n, n.type === "wood" ? 1.8 * n.s : 0.6, 1.65 * n.s),
+        : nodes.find(
+            (n) =>
+              !n.fall &&
+              near(
+                n,
+                n.type === "wood" ? 1.8 * n.g.scale.x : 0.6,
+                n.type === "wood"
+                  ? Math.max(0.6, 1.65 * n.g.scale.x)
+                  : 1.65 * n.s,
+              ),
           )),
   };
 }
@@ -732,6 +921,18 @@ canvas.onpointerdown = (e) => {
     drag = e;
   }
 };
+let pointer = null;
+function updateHover(e) {
+  let { p, t } = hit(e);
+  hover = t;
+  cursor.visible = mode === "Plant" || mode === "Build";
+  cursor.position.x = p.x;
+  cursor.position.z = p.z;
+  cursor.scale.setScalar(
+    mode === "Build" ? 1.7 : t === boss ? 2 : t?.type ? 1.25 : 0.8,
+  );
+  canvas.style.cursor = t || mode ? "pointer" : "default";
+}
 canvas.onpointermove = (e) => {
   if (orbit) {
     adjust(
@@ -741,15 +942,8 @@ canvas.onpointermove = (e) => {
     orbit = e;
     return;
   }
-  let { p, t } = hit(e);
-  hover = t;
-  cursor.visible = mode === "Build" || !!t;
-  cursor.position.x = (mode === "Build" ? p : t?.p || p).x;
-  cursor.position.z = (mode === "Build" ? p : t?.p || p).z;
-  cursor.scale.setScalar(
-    mode === "Build" ? 1.7 : t === boss ? 2 : t?.type ? 1.25 : 0.8,
-  );
-  canvas.style.cursor = t || mode ? "pointer" : "default";
+  pointer = e;
+  updateHover(e);
   if (drag && !drag.button)
     Object.assign($("#box").style, {
       display: "block",
@@ -761,6 +955,7 @@ canvas.onpointermove = (e) => {
 };
 cursor.visible = false;
 canvas.onpointerleave = () => {
+  pointer = null;
   hover = null;
   cursor.visible = false;
 };
@@ -806,6 +1001,8 @@ canvas.onpointerup = (e) => {
     } else select([]);
     return;
   }
+  if (mode === "Plant") return replant(p);
+  if (t?.type === "site") return order(t);
   if (mode === "Build") return build(p);
   if (mode === "Gather" && (!t?.type || t === boss))
     return say("Choose a palm or fruit bush");
@@ -875,7 +1072,56 @@ function html(s, v) {
 function hud() {
   html(
     "#stock",
-    `<b>${picture("food", "Fruit")} ${food}</b><b>${picture("wood", "Wood")} ${wood}</b><b>${picture("unit" + stage + "0", "Population")} ${units.length}/20</b>`,
+    `<b>${picture("food", "Fruit")} ${food}</b><b>${picture("wood", "Wood")} ${wood}</b><b>${picture("seed", "Seeds")} ${seeds}</b><b>${picture("unit" + stage + "0", "Population")} ${units.length}/20</b>`,
+  );
+  const u = sel[0],
+    portrait = building
+      ? building === camp
+        ? "house3"
+        : building === lodge
+          ? "house0"
+          : "house" + houses.indexOf(building.name)
+      : u
+        ? "unit" + stage + u.kind
+        : "compass";
+  const total = sel.reduce((n, v) => n + Math.ceil(Math.max(0, v.hp)), 0);
+  const fraction = building
+    ? (building.progress ?? 1)
+    : total / Math.max(1, 100 * sel.length);
+  const status = building
+    ? building.type === "site"
+      ? "Under construction"
+      : building.rally
+        ? "Rally point set"
+        : "Ready"
+    : !u
+      ? "Click a unit or structure"
+      : u.down
+        ? "Recovering"
+        : u.load
+          ? "Returning to camp"
+          : u.task?.type === "site"
+            ? "Building " + u.task.name
+            : u.task === boss
+              ? "In combat"
+              : u.task?.type
+                ? "Gathering " + u.task.type
+                : u.task?.route
+                  ? "Exploring"
+                  : u.task
+                    ? "Moving"
+                    : "Awaiting orders";
+  html("#portrait", picture(portrait));
+  html(
+    "#details",
+    `<div class="bar"><div style="width:${fraction * 100}%"></div></div>${building ? Math.floor(100 * fraction) + "%" : u ? total + " / " + sel.length * 100 + " HP" : ""}<div class="state">${status}</div>`,
+  );
+  html(
+    "#roster",
+    sel
+      .slice(0, 12)
+      .map((v) => picture("unit" + stage + v.kind))
+      .join(""),
   );
   html(
     "#selection",
@@ -897,17 +1143,23 @@ function hud() {
         ? "Two worlds united"
         : planet && boss.hp
           ? "Defeat the guardian to the north"
-          : tech <= stage + planet
-            ? "Build a " +
-              houses[stage + planet] +
+          : pending()
+            ? "Finish " +
+              pending().name +
               " • " +
-              Math.min(wood, 40) +
-              "/40 wood"
-            : stage === 1 && boss.hp
-              ? "Hunt the northern mammoth"
-              : stage === 3
-                ? "Camp • Launch to Lyra"
-                : "Camp • Evolve into " + ages[stage + 1]),
+              Math.floor(pending().progress * 100) +
+              "%"
+            : tech <= stage + planet
+              ? "Build a " +
+                houses[stage + planet] +
+                " • " +
+                Math.min(wood, 40) +
+                "/40 wood"
+              : stage === 1 && boss.hp
+                ? "Hunt the northern mammoth"
+                : stage === 3
+                  ? "Camp • Launch to Lyra"
+                  : "Camp • Evolve into " + ages[stage + 1]),
   );
   if (performance.now() > notice && !paused) $("output").textContent = "";
   let marks = "";
@@ -922,13 +1174,30 @@ function hud() {
     selectionRing.scale.setScalar(building === lodge ? 1.55 : 2.04);
     if (building.rally) mark({ p: building.rally }, 0.15, "Rally");
   }
-  if (hover?.name) mark(hover, hover === lodge ? 3 : 4, hover.name);
+  const site = pending();
+  if (site)
+    mark(
+      site,
+      2 + site.progress * 2,
+      site.name +
+        " • " +
+        Math.floor(site.progress * 100) +
+        "% • " +
+        units.filter((u) => u.task === site).length +
+        " builders",
+    );
+  if (hover?.name && hover !== site)
+    mark(hover, hover === lodge ? 3 : 4, hover.name);
   if (boss.hp) mark(boss, 3.6, "Mammoth • " + Math.ceil(boss.hp) + " HP");
-  if (hover?.type && hover !== boss)
+  if (hover?.type && hover !== boss && hover !== site)
     mark(
       hover,
       hover.type === "wood" ? 3.6 : 1.6,
-      hover.type === "wood" ? "Gather wood" : "Gather fruit",
+      hover.type === "wood"
+        ? hover.growth < 1
+          ? "Growing " + Math.floor(hover.growth * 100) + "%"
+          : "Wood • " + hover.wood
+        : "Gather fruit",
     );
   units.forEach((u) => {
     u.ring.visible = sel.includes(u);
@@ -954,7 +1223,8 @@ function hud() {
   ctx.translate(90 + center.x * 3.5, 90 + center.z * 3.5);
   ctx.rotate(-yaw);
   let w = cam.right * 3.5,
-    h = (cam.top * 3.5) / Math.sin(pitch);
+    h = ((cam.top - cam.bottom) * 1.75) / Math.sin(pitch);
+  ctx.translate(0, 0.14 * h);
   ctx.strokeRect(-w, -h, w * 2, h * 2);
   ctx.beginPath();
   ctx.moveTo(-5, -h);
@@ -996,9 +1266,7 @@ function frame(now) {
           );
       }
     units.forEach((u) => step(u, dt));
-    sites.forEach((s) =>
-      s.g.scale.setScalar(Math.min(1, s.g.scale.x + dt * 1.2)),
-    );
+    forest(dt);
     flames.forEach((m, i) => {
       m.scale.y = 0.62 + 0.25 * Math.sin(time * 11 + i * 4);
       m.rotation.z = 0.22 * Math.cos(time * 9 + i);
@@ -1006,8 +1274,10 @@ function frame(now) {
     boss.g.rotation.y = 0.27 * Math.sin(time);
     boss.g.scale.y = 1 + 0.04 * Math.sin(time * 4);
   }
+  if (pointer && !orbit) updateHover(pointer);
   hud();
   renderer.render(scene, cam);
+  outline(renderer, scene, cam, hover?.g);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

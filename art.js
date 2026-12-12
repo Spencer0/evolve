@@ -325,6 +325,7 @@ export function character(g, stage, kind) {
     skin = [0xffbb76, 0xcb946c, 0xffbd84, 0x86ffe6][stage],
     cloth = [0xe44927, 0x4694ff, gold, 0xf050bc][kind];
   let body = group(g),
+    arms = [],
     legs = [];
   body.scale.setScalar((1 + stage * 0.1) * (kind >= 2 ? 1.21 : 1));
   rounded(body, stage >= 2 ? cloth : fur, 0, 0.63, 0, 0.37, 0.45, 0.32);
@@ -353,9 +354,11 @@ export function character(g, stage, kind) {
     rounded(head, 0xfffafa, i * 0.192 - 0.02, 0.085, 0.59, 0.028);
     rounded(head, fur, i * 0.19, 0.214, 0.49, 0.097, 0.026, 0.024).rotation.z =
       i * 0.19;
-    rounded(body, fur, i * 0.385, 0.59, 0.07, 0.123, 0.31, 0.134).rotation.z =
+    const arm = group(body, i * 0.32, 0.83, 0.07);
+    rounded(arm, fur, i * 0.065, -0.24, 0, 0.123, 0.31, 0.134).rotation.z =
       i * 0.28;
-    rounded(body, skin, i * 0.46, 0.33, 0.11, 0.127, 0.14, 0.142);
+    rounded(arm, skin, i * 0.14, -0.5, 0.04, 0.127, 0.14, 0.142);
+    arms.push(arm);
     let leg = group(body, i * 0.18, 0.32, 0);
     rounded(leg, fur, 0, -0.09, 0, 0.143, 0.22, 0.15);
     rounded(leg, skin, 0, -0.19, 0.08, 0.147, 0.105, 0.194);
@@ -405,7 +408,7 @@ export function character(g, stage, kind) {
         0.12,
         4,
       );
-  return { body, legs };
+  return { body, legs, arms };
 }
 export function mammoth(g) {
   rounded(g, 0x633832, 0, 1.55, 0, 1.6, 1.52, 1.88);
