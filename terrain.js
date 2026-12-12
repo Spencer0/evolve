@@ -196,20 +196,54 @@ export function atmosphere() {
   }
   let foam = group(scene);
   const mist = document.createElement("canvas");
-  mist.width = mist.height = 128;
+  // Cover even the widest headland. The minimap and world share this mask.
+  const span = 64,
+    scale = 4;
+  mist.width = mist.height = span * scale;
   const c = mist.getContext("2d");
   const texture = new T.CanvasTexture(mist);
-  const fog = new T.Mesh(
-    new T.PlaneGeometry(52, 52),
-    new T.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
-  fog.rotation.x = -Math.PI / 2;
-  fog.position.y = 0.22;
-  scene.add(fog);
+  // Project onto the island, including tree canopies, at any camera angle.
+  function shade(mesh) {
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.exploration = { value: texture };
+      shader.vertexShader =
+        `varying vec2 explorationUV;
+` +
+        shader.vertexShader.replace(
+          "#include <project_vertex>",
+          `
+        #include <project_vertex>
+        vec2 ground = (modelMatrix * vec4(transformed, 1.0)).xz;
+        explorationUV = vec2(0.5) + ground * vec2(1.0, -1.0) / ${span}.0;
+      `,
+        );
+      shader.fragmentShader =
+        `varying vec2 explorationUV;
+uniform sampler2D exploration;
+` +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+        float shadeAmount = texture2D(exploration, explorationUV).a;
+        float luminanceFog = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+        vec3 haze = vec3(0.018, 0.043, 0.075) + vec3(0.06, 0.12, 0.16) * luminanceFog;
+        outgoingLight = mix(outgoingLight, haze, shadeAmount);
+        #include <opaque_fragment>
+      `,
+        );
+    };
+    return mesh;
+  }
+  function drawMist(ctx, pixelsPerUnit) {
+    const size = span * pixelsPerUnit;
+    ctx.drawImage(
+      mist,
+      (ctx.canvas.width - size) / 2,
+      (ctx.canvas.height - size) / 2,
+      size,
+      size,
+    );
+  }
   const motes = new T.BufferGeometry();
   const drops = new Float32Array(240 * 3);
   motes.setAttribute("position", new T.BufferAttribute(drops, 3));
@@ -252,20 +286,15 @@ export function atmosphere() {
     cut(p.x, p.z, r);
   }
   function cut(x, z, r) {
-    const k = 128 / 52;
+    const cx = mist.width / 2 + x * scale,
+      cy = mist.height / 2 + z * scale,
+      radius = r * scale;
     c.globalCompositeOperation = "destination-out";
-    const grad = c.createRadialGradient(
-      64 + x * k,
-      64 + z * k,
-      r * k * 0.65,
-      64 + x * k,
-      64 + z * k,
-      r * k,
-    );
+    const grad = c.createRadialGradient(cx, cy, radius * 0.65, cx, cy, radius);
     grad.addColorStop(0, "#000");
     grad.addColorStop(1, "#0000");
     c.fillStyle = grad;
-    c.fillRect(0, 0, 128, 128);
+    c.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     texture.needsUpdate = true;
   }
   function reset(geo, data, a) {
@@ -294,9 +323,21 @@ export function atmosphere() {
     ocean.material.color.setHex(
       [0x199eb6, 0x2b7887, 0x397db1, 0x42438c, 0x5942a2][a],
     );
-    c.globalCompositeOperation = "source-over";
-    c.fillStyle = "#152437cb";
-    c.fillRect(0, 0, 128, 128);
+    const base = c.createImageData(mist.width, mist.height);
+    for (let j = 0; j < mist.height; j++) {
+      const z = (j + 0.5 - mist.height / 2) / scale;
+      for (let i = 0; i < mist.width; i++) {
+        const x = (i + 0.5 - mist.width / 2) / scale;
+        const inland = geo.coast(Math.atan2(z, x)) - Math.hypot(x, z);
+        const fade = T.MathUtils.smoothstep(inland, -1.45, 2.1);
+        const k = (j * mist.width + i) * 4;
+        base.data[k] = 21;
+        base.data[k + 1] = 36;
+        base.data[k + 2] = 55;
+        base.data[k + 3] = 245 * fade;
+      }
+    }
+    c.putImageData(base, 0, 0);
     for (let [x, z, r] of data.seen || []) cut(x, z, r);
     reveal(data, v(0, 0), 12);
     texture.needsUpdate = true;
@@ -351,5 +392,5 @@ export function atmosphere() {
       }
     }
   }
-  return { burst, reset, reveal, draw, mist };
+  return { burst, reset, reveal, draw, drawMist, shade };
 }

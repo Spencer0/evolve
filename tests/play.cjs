@@ -188,6 +188,30 @@ async function checkExpedition(browser, url) {
         (await response.text()) +
         `
     window.qa={
+      // Compare the actual framebuffer before/after scouting. The old fog
+      // plane tinted open water inside its four corners.
+      fog(){
+        zoom=56;camera()
+        const gl=renderer.getContext()
+        function sample(){
+          renderer.render(scene,cam)
+          return [[-24,-24],[24,-24],[-24,24],[24,24],[-16,6],[16,-6]].map(([x,z])=>{
+            const pos=project(point(x,z))
+            const rgba=new Uint8Array(4)
+            gl.readPixels(Math.floor(pos.x),innerHeight-1-Math.floor(pos.y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+            return Array.from(rgba)
+          })
+        }
+        const start=sample(), explored={seen:[]}
+        air.reveal(explored,point(-16,6),6.8)
+        const trail=sample()
+        air.reveal({},point(0,0),80)
+        const clear=sample()
+        air.reset(geo,locationData(),era())
+        const restored=sample()
+        resetView()
+        return {start,trail,clear,restored}
+      },
       selected:()=>sel.length,
       pause:()=>paused,
       save(){
@@ -225,6 +249,17 @@ async function checkExpedition(browser, url) {
   await p.goto(url);
   const click = (s) => p.locator(s).click({ timeout: 10000 });
   await click("#begin");
+  const { start, trail, clear, restored } = await p.evaluate(() => qa.fog());
+  assert.deepEqual(
+    start.slice(0, 4),
+    clear.slice(0, 4),
+    "Fog reached open water",
+  );
+  assert.notDeepEqual(start[4], clear[4], "Missing fog on land");
+  assert.deepEqual(trail[4], clear[4], "Scout did not reveal its own position");
+  assert.deepEqual(trail[5], start[5], "Scout revealed the opposite shore");
+  assert.deepEqual(restored, start, "Fog changed after reloading the island");
+  console.log("Rendered shoreline fog and scout trail passed");
   await p.keyboard.press("Control+1");
   await p.keyboard.press("Escape");
   await p.keyboard.press("1");

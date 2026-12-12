@@ -48,7 +48,7 @@ import {
   V,
   group,
   part,
-  bake,
+  bake as mergeModel,
   plant,
   hut,
   character,
@@ -764,6 +764,19 @@ function world(transform = false) {
   geo = geography(era(), run.port);
   let land = island(planet, era(), run.port, geo);
   air.reset(geo, locationData(), era());
+  const shore = Array.from({ length: 128 }, (_, i) =>
+    geo.coast((tau * i) / 128),
+  );
+  mapScale = 85 / Math.max(...shore);
+  coastPath = new Path2D();
+  shore.forEach((radius, i) => {
+    const angle = (tau * i) / shore.length;
+    coastPath.lineTo(
+      90 + Math.cos(angle) * radius * mapScale,
+      90 + Math.sin(angle) * radius * mapScale,
+    );
+  });
+  coastPath.closePath();
   let template = group(scene);
   plant(template, "wood", 1, era());
   treeModel = bake(template);
@@ -1825,9 +1838,12 @@ for (let [a, c] of chapters.entries())
       ];
     }
 let geo,
+  mapScale,
+  coastPath,
   walk,
   speed = 1;
 const air = atmosphere();
+const bake = (group) => air.shade(mergeModel(group));
 function insightCost(i) {
   return insightFee(i) + (insightFee(i) ? era() : 0);
 }
@@ -3453,27 +3469,19 @@ canvas.onwheel = (e) => {
   center.add(before.sub(hit(e).p)).clampLength(0, 23);
   camera();
 };
+function mapPoint(e) {
+  const r = map.getBoundingClientRect();
+  return point(
+    (((e.clientX - r.left) / r.width - 0.5) * map.width) / mapScale,
+    (((e.clientY - r.top) / r.height - 0.5) * map.height) / mapScale,
+  ).clampLength(0, 23);
+}
 map.oncontextmenu = (e) => {
   e.preventDefault();
-  if (paused) return;
-  const r = map.getBoundingClientRect();
-  order({
-    p: point(
-      ((e.clientX - r.left) / r.width - 0.5) * 50,
-      ((e.clientY - r.top) / r.height - 0.5) * 50,
-    ).clampLength(0, 23),
-  });
+  if (!paused) order({ p: mapPoint(e) });
 };
 map.onclick = (e) => {
-  let r = map.getBoundingClientRect();
-  center
-    .copy(
-      point(
-        ((e.clientX - r.left) / r.width) * 50 - 25,
-        ((e.clientY - r.top) / r.height) * 50 - 25,
-      ),
-    )
-    .clampLength(0, 23);
+  center.copy(mapPoint(e));
   camera();
 };
 function pauseIcon() {
@@ -3897,32 +3905,34 @@ function hud() {
   function dot(p, c, r) {
     ctx.fillStyle = c;
     ctx.beginPath();
-    ctx.arc(90 + p.x * 3.5, 90 + p.z * 3.5, r, 0, tau);
+    ctx.arc(90 + p.x * mapScale, 90 + p.z * mapScale, r, 0, tau);
     ctx.fill();
   }
-  dot(new V(), "#edcd82", 85);
-  dot(
-    new V(),
-    ["#96bb59", "#be8a45", "#68ab78", "#576ed1", "#b988c8"][era()],
-    80,
-  );
+  ctx.fillStyle = ["#96bb59", "#be8a45", "#68ab78", "#576ed1", "#b988c8"][
+    era()
+  ];
+  ctx.fill(coastPath);
+  ctx.strokeStyle = "#edcd82";
+  ctx.lineWidth = 4;
+  ctx.stroke(coastPath);
+  ctx.lineWidth = 1;
   nodes.forEach((n) => dot(n.p, n.type === "wood" ? "#36774a" : "#fc9930", 3));
   for (const n of field) {
     if (n.type === "secret" && n.g.visible) dot(n.p, "#fff56b", 4);
     if (specialty(n)) dot(n.p, colors[n.index], 6);
     if (n.type === "job") dot(n.p, n.done ? "#40ab54" : "#ffffa3", 6);
   }
-  ctx.drawImage(air.mist, 0, 0, 180, 180);
+  air.drawMist(ctx, mapScale);
   for (let m of battle.active()) if (visible(m.p)) dot(m.p, "#ff3950", 4);
   if (boss.hp) dot(boss.p, "#c62826", 5);
   dot(new V(), "#72492a", 6);
   units.forEach((u) => dot(u.p, "white", 2.5));
   ctx.strokeStyle = "white";
   ctx.save();
-  ctx.translate(90 + center.x * 3.5, 90 + center.z * 3.5);
+  ctx.translate(90 + center.x * mapScale, 90 + center.z * mapScale);
   ctx.rotate(-yaw);
-  let w = cam.right * 3.5,
-    h = ((cam.top - cam.bottom) * 1.75) / Math.sin(pitch);
+  let w = cam.right * mapScale,
+    h = ((cam.top - cam.bottom) * mapScale) / 2 / Math.sin(pitch);
   ctx.translate(0, 0.14 * h);
   ctx.strokeRect(-w, -h, w * 2, h * 2);
   ctx.beginPath();
