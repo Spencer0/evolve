@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>Evolve • Wild Origins</title>
-    <script type="module" crossorigin src="./assets/index-DnAFqROX.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DVzMxITp.css">
+    <script type="module" crossorigin src="./assets/index-CGzTuO1K.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-a6QYsSgS.css">
   </head>
   <body>
     <header>
@@ -14,7 +14,15 @@
       <div class="panel" id="stock"></div>
       <div><button id="help">?</button> <button id="pause"></button></div>
     </header>
-    <div id="quest"></div>
+    <button id="quest" aria-label="Open current objective"></button>
+    <div id="regional"></div>
+    <nav id="navigation">
+      <button data-page="Globe">Globe</button
+      ><button data-page="Skills">Skills</button
+      ><button data-page="Journal">Journal</button
+      ><button data-page="Industry">Industry</button
+      ><button data-page="Gear">Gear</button><button hidden id="power"></button>
+    </nav>
     <div id="gains"></div>
     <div id="marks"></div>
     <div id="box"></div>
@@ -33,6 +41,21 @@
     </footer>
     <dialog>
       <h1>Wild Origins</h1>
+      <p>
+        Build the Workshop, gather flint and vine, then research Knotted rope in
+        Skills. Click the Journal to locate the shipyard and send workers there.
+        Build the boat before sailing on the Globe.
+      </p>
+      <p>
+        After the Workshop, open Industry to place a Cookhouse, Research hall or
+        Rune forge. Queue a recipe or set a stock target. Open Gear to equip
+        finished items. New recipes unlock with evolution.
+      </p>
+      <p>
+        Press M for the globe, T for skills and J for the journal. Open panels
+        pause time. Progress saves on this device. Reassign your crew after
+        reloading.
+      </p>
       Click a tribe member or drag a box to select a group. Shift adds to your
       selection. Press Q to select everyone. Click empty ground to deselect.
       <p>
@@ -62,6 +85,19 @@
       mouse button or Alt + left button to orbit. Z and X rotate, R and F tilt.
       Space resets the view. Esc cancels.
       <p><button>Return to tribe</button></p>
+    </dialog>
+    <dialog id="atlas">
+      <div class="tabs">
+        <button data-page="Globe">Globe</button
+        ><button data-page="Skills">Skills</button
+        ><button data-page="Journal">Journal</button
+        ><button data-page="Industry">Industry</button
+        ><button data-page="Gear">Gear</button
+        ><button id="closeAtlas" aria-label="Return to field">×</button>
+      </div>
+      <h2 id="atlasTitle"></h2>
+      <div id="wallet"></div>
+      <div id="atlasBody"></div>
     </dialog>
   </body>
 </html>
