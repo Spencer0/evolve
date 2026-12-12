@@ -17,6 +17,7 @@ const shapes = [
   new T.CylinderGeometry(0.07, 1, 2, 9),
   new T.BoxGeometry(2, 2, 2),
   new T.OctahedronGeometry(),
+  new T.IcosahedronGeometry(1, 3),
 ];
 const mats = {};
 export function part(g, c, x, y, z, w, h = w, d = w, k = 0) {
@@ -49,7 +50,11 @@ export function bake(g) {
   });
   let m = new T.Mesh(
     mergeGeometries(list),
-    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      flatShading: true,
+      side: T.DoubleSide,
+    }),
   );
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
@@ -60,6 +65,35 @@ let alien = false;
 const bark = 0x955032,
   gold = 0xffbf32,
   dark = 0x321c26;
+// A creased palm blade with a raised midrib and a drooping tip.
+function palmBlade() {
+  let vertices = [],
+    indices = [];
+  for (let j = 0; j <= 10; j++) {
+    const t = j / 10,
+      width =
+        0.255 * Math.sin(Math.PI * t) ** 0.65 * (j === 7 || j === 9 ? 0.64 : 1);
+    for (let i = -1; i <= 1; i++) {
+      vertices.push(
+        i * width,
+        1.48 * t - 1.61 * t * t - Math.abs(i) * width * 0.54,
+        t * 1.23 - Math.abs(i) * width * 0.24,
+      );
+      let k = j * 3 + i + 1;
+      if (j && i > -1) indices.push(k - 4, k - 1, k, k - 4, k, k - 3);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.setAttribute(
+    "uv",
+    new T.BufferAttribute(new Float32Array((vertices.length / 3) * 2), 2),
+  );
+  return geo;
+}
+const blade = palmBlade();
 function fronds(g, y, r, n) {
   for (let i = 0; i < n; i++) {
     let p = group(g, 0, y, 0);
@@ -67,6 +101,12 @@ function fronds(g, y, r, n) {
     let c = (
       alien ? [0x8336bd, 0xee63bb, 0x575bdb] : [0x229449, 0x79bf27, 0x37ac39]
     )[i % 3];
+    if (y > 1) {
+      let leaf = part(p, c, 0, 0, 0, r);
+      leaf.geometry = blade;
+      leaf.rotation.z = 0.14 * Math.sin(i * 7);
+      continue;
+    }
     part(
       p,
       c,
@@ -240,8 +280,45 @@ export function hut(g, k) {
       1.86 - j * 0.38,
       2,
     );
+  // Bundled thatch follows the pitch of each roof tier.
+  for (let tier = 0; tier < 3; tier++) {
+    let radius = 1.86 - tier * 0.38;
+    for (let i = 0; i < 24; i++) {
+      let bundle = group(g);
+      bundle.rotation.y = ((i + tier * 0.5) * tau) / 24;
+      let tint = [
+        [0xffb434, 0xffce56],
+        [0x3cc695, 0x76ea90],
+        [0xff7435, 0xffac38],
+        [0x8386ff, 0x64edff],
+      ][k % 4][i % 2];
+      part(
+        bundle,
+        tint,
+        0,
+        1.55 + tier * 0.35,
+        radius - 0.31,
+        radius * 0.134,
+        0.085,
+        0.53,
+        0,
+      ).rotation.x = 0.68;
+    }
+  }
+  for (let i of [-1, 1]) {
+    part(g, 0xe3a65e, i * 0.52, 0.67, 1.27, 0.082, 0.68, 0.08, 1);
+    part(g, gold, i * 0.52, 1.08, 1.27, 0.109, 0.065, 0.11, 1);
+  }
   part(g, bark, 0, 3, 0, 0.056, 0.82, 0.056, 1);
   part(g, 0xff442d, 0.45, 3.58, 0, 0.48, 0.24, 0.05, 3);
+}
+function rounded(g, c, x, y, z, w, h = w, d = w) {
+  let m = part(g, c, x, y, z, w, h, d, 5);
+  m.material = mats["smooth" + c] ??= new T.MeshStandardMaterial({
+    color: c,
+    roughness: 0.84,
+  });
+  return m;
 }
 export function character(g, stage, kind) {
   let fur = [0x73351f, 0x41303a, 0xb56541, 0x51d6c7][stage],
@@ -250,39 +327,70 @@ export function character(g, stage, kind) {
   let body = group(g),
     legs = [];
   body.scale.setScalar((1 + stage * 0.1) * (kind >= 2 ? 1.21 : 1));
-  part(body, stage >= 2 ? cloth : fur, 0, 0.62, 0, 0.39, 0.49, 0.32);
-  part(body, cloth, 0, 0.87, 0, 0.43, 0.11, 0.37, 1);
-  part(body, fur, 0, 1.25, 0, 0.59, 0.58, 0.53);
-  part(body, skin, 0, 1.21, 0.34, 0.51, 0.42, 0.24);
+  rounded(body, stage >= 2 ? cloth : fur, 0, 0.63, 0, 0.37, 0.45, 0.32);
+  rounded(body, stage < 2 ? skin : cloth, 0, 0.6, 0.19, 0.26, 0.32, 0.18);
+  rounded(body, cloth, 0, 0.88, 0, 0.42, 0.135, 0.38);
+  part(body, gold, 0, 0.81, 0.37, 0.104, 0.12, 0.055, 4);
+  let head = group(body, 0, 1.34, 0);
+  head.rotation.x = -0.26;
+  rounded(head, fur, 0, 0, 0, 0.585, 0.54, 0.515);
   for (let i of [-1, 1]) {
-    part(body, fur, i * 0.54, 1.27, 0, 0.23, 0.24, 0.14);
-    part(body, skin, i * 0.55, 1.28, 0.07, 0.15, 0.16, 0.13);
-    part(
-      body,
+    if (stage < 3) {
+      rounded(head, fur, i * 0.54, 0, 0, 0.215, 0.24, 0.145);
+      rounded(head, skin, i * 0.56, 0.01, 0.085, 0.145, 0.155, 0.088);
+    }
+    rounded(head, skin, i * 0.178, 0.012, 0.354, 0.297, 0.33, 0.195);
+    rounded(
+      head,
       dark,
-      i * 0.19,
-      1.32,
-      0.53,
-      0.075,
-      stage === 3 ? 0.2 : 0.11,
-      0.06,
+      i * 0.192,
+      0.044,
+      0.54,
+      0.084,
+      stage === 3 ? 0.17 : 0.115,
+      0.057,
     );
-    part(body, 0xffffff, i * 0.19, 1.36, 0.58, 0.024);
-    part(body, fur, i * 0.4, 0.59, 0.08, 0.13, 0.33, 0.14).rotation.z =
+    rounded(head, 0xfffafa, i * 0.192 - 0.02, 0.085, 0.59, 0.028);
+    rounded(head, fur, i * 0.19, 0.214, 0.49, 0.097, 0.026, 0.024).rotation.z =
+      i * 0.19;
+    rounded(body, fur, i * 0.385, 0.59, 0.07, 0.123, 0.31, 0.134).rotation.z =
       i * 0.28;
-    legs.push(part(body, fur, i * 0.19, 0.22, 0, 0.15, 0.24, 0.2));
+    rounded(body, skin, i * 0.46, 0.33, 0.11, 0.127, 0.14, 0.142);
+    let leg = group(body, i * 0.18, 0.32, 0);
+    rounded(leg, fur, 0, -0.09, 0, 0.143, 0.22, 0.15);
+    rounded(leg, skin, 0, -0.19, 0.08, 0.147, 0.105, 0.194);
+    legs.push(leg);
   }
-  part(body, dark, 0, 1.15, 0.59, 0.072, 0.045, 0.04);
-  if (!stage)
-    for (let j = 0; j < 9; j++)
-      part(
-        body,
-        fur,
-        0.44 * Math.sin(j * 0.43),
-        0.44 + j * 0.095,
-        -j * 0.113,
-        0.097,
-      );
+  rounded(head, skin, 0, -0.143, 0.468, 0.31, 0.195, 0.158);
+  rounded(head, dark, 0, -0.088, 0.621, 0.069, 0.044, 0.033);
+  for (let i = -1; i <= 1; i++)
+    rounded(
+      head,
+      fur,
+      i * 0.12,
+      0.455,
+      0,
+      0.12,
+      0.17 + (i === 0 ? 0.08 : 0),
+      0.14,
+    ).rotation.z = -0.45;
+  if (!stage) {
+    let tail = part(body, fur, 0, 0, 0, 1);
+    tail.geometry = new T.TubeGeometry(
+      new T.CatmullRomCurve3(
+        [
+          [0, 0.4, -0.15],
+          [0, 0.43, -0.64],
+          [0.35, 0.71, -0.89],
+          [0.2, 1.04, -0.99],
+          [-0.07, 0.97, -1],
+        ].map((a) => new V(...a)),
+      ),
+      22,
+      0.072,
+      8,
+    );
+  }
   if (kind || stage >= 2) part(body, cloth, 0, 1.63, 0, 0.52, 0.105, 0.49, 1);
   if (kind >= 2)
     for (let i = -1; i <= 1; i++)
@@ -300,15 +408,55 @@ export function character(g, stage, kind) {
   return { body, legs };
 }
 export function mammoth(g) {
-  part(g, 0x633832, 0, 1.55, 0, 1.6, 1.52, 1.88);
-  part(g, bark, 0, 1.91, 1.38, 1.25, 1.2, 1);
+  rounded(g, 0x633832, 0, 1.55, 0, 1.6, 1.52, 1.88);
+  rounded(g, bark, 0, 1.91, 1.38, 1.25, 1.2, 1);
   for (let i of [-1, 1]) {
     for (let j of [-1, 1])
       part(g, 0x512b2a, i * 0.86, 0.64, j, 0.44, 0.65, 0.45, 1);
-    part(g, 0x532d25, i * 1.17, 2, 1, 0.63, 0.89, 0.39);
+    rounded(g, 0x532d25, i * 1.17, 2, 1, 0.63, 0.89, 0.39);
     part(g, dark, i * 0.52, 2.13, 2.18, 0.13);
-    part(g, 0xfff2c7, i * 0.75, 1.38, 2.57, 0.21, 1, 0.21, 2).rotation.x = 1.33;
+    rounded(g, 0xffffff, i * 0.5, 2.17, 2.29, 0.044);
+    let tusk = part(g, 0xfff2c7, 0, 0, 0, 1);
+    tusk.geometry = new T.TubeGeometry(
+      new T.CatmullRomCurve3(
+        [
+          [0.58, 1.6, 2],
+          [0.87, 1.27, 2.54],
+          [1.12, 1.35, 3.1],
+          [1.16, 1.88, 3.43],
+        ].map(([x, y, z]) => new V(x * i, y, z)),
+      ),
+      18,
+      0.16,
+      10,
+    );
+    const pos = tusk.geometry.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      let t = Math.floor(j / 11) / 18;
+      let v = new V()
+        .fromBufferAttribute(pos, j)
+        .lerp(tusk.geometry.parameters.path.getPointAt(t), t * t);
+      pos.setXYZ(j, v.x, v.y, v.z);
+    }
+    for (let j = 0; j < 6; j++)
+      rounded(
+        g,
+        j % 2 ? bark : 0x6e3627,
+        i * j * 0.17,
+        2.77 - 0.017 * j * j,
+        1.81,
+        0.24,
+        0.45,
+        0.31,
+      ).rotation.z = -i * 0.4;
   }
-  for (let j = 0; j < 7; j++)
-    part(g, bark, 0, 1.98 - j * 0.21, 2.23 + j * 0.12, 0.38 - 0.02 * j);
+  for (let j = 0; j < 14; j++)
+    rounded(
+      g,
+      bark,
+      0,
+      1.98 - j * 0.126 + Math.max(0, j - 9) * 0.21,
+      2.23 + j * 0.092,
+      0.36 - 0.013 * j,
+    );
 }

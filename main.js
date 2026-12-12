@@ -39,7 +39,12 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.024;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffdba2, 1.68));
-let zoom = 20,
+const up = new V(0, 1, 0);
+const picture = (id, alt = "") => `<img src="./icons/${id}.png" alt="${alt}">`;
+let yaw = 0,
+  pitch = 0.865,
+  orbit,
+  zoom = 20,
   stage = 0,
   planet = 0,
   food = 30,
@@ -82,7 +87,9 @@ function camera() {
     top: h / 2,
     bottom: -h / 2,
   });
-  cam.position.copy(center).add(new V(0, 34, 29));
+  cam.position
+    .copy(center)
+    .add(new V().setFromSphericalCoords(64, Math.PI / 2 - pitch, yaw));
   cam.lookAt(center);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
@@ -282,7 +289,7 @@ function step(u, dt) {
       tag.className = "gain";
       tag.style.left = pos.x + "px";
       tag.style.top = pos.y + "px";
-      tag.textContent = "+" + u.amount + (u.load === "wood" ? " 🪵" : " 🍎");
+      tag.innerHTML = "+" + u.amount + picture(u.load, u.load);
       $("#gains").append(tag);
       setTimeout(() => tag.remove(), 1000);
       u.load = null;
@@ -412,7 +419,7 @@ function advance() {
 function menu() {
   $("#era").innerHTML =
     "<i>" +
-    ["🐵", "🦍", "🧑", "👽"][stage] +
+    picture("unit" + stage + "0") +
     "</i><small>" +
     (planet ? "LYRA" : "EARTH") +
     "  •  AGE 0" +
@@ -423,7 +430,7 @@ function menu() {
   actions.replaceChildren();
   for (let [icon, name, label, fn] of [
     [
-      "🌿",
+      "gather",
       "Gather",
       "G",
       () => {
@@ -432,9 +439,9 @@ function menu() {
       },
     ],
     [
-      "🛖",
+      "house" + (stage + planet) + "",
       tech > stage + planet ? "Built" : houses[stage + planet],
-      tech > stage + planet ? "✓" : "40 🪵",
+      tech > stage + planet ? "✓" : "40 " + picture("wood", "wood"),
       () => {
         if (tech <= stage + planet) {
           mode = "Build";
@@ -442,13 +449,34 @@ function menu() {
         }
       },
     ],
-    ["🐾", "Worker", "15 🍎", () => hire(0)],
-    ["🛡️", "Guard", "25 🍎", () => hire(1)],
-    ["👑", heroes[stage][0], "35 🍎", () => hire(2)],
-    ["💎", heroes[stage][1], "35 🍎", () => hire(3)],
+    [
+      "unit" + stage + "0",
+      "Worker",
+      "15 " + picture("food", "fruit"),
+      () => hire(0),
+    ],
+    [
+      "unit" + stage + "1",
+      "Guard",
+      "25 " + picture("food", "fruit"),
+      () => hire(1),
+    ],
+    [
+      "unit" + stage + "2",
+      heroes[stage][0],
+      "35 " + picture("food", "fruit"),
+      () => hire(2),
+    ],
+    [
+      "unit" + stage + "3",
+      heroes[stage][1],
+      "35 " + picture("food", "fruit"),
+      () => hire(3),
+    ],
   ]) {
     let b = document.createElement("button");
-    b.innerHTML = "<i>" + icon + "</i>" + name + "<small>" + label + "</small>";
+    b.innerHTML =
+      "<i>" + picture(icon) + "</i>" + name + "<small>" + label + "</small>";
     b.onclick = () => {
       if (!paused) {
         mode = "";
@@ -456,16 +484,21 @@ function menu() {
       }
     };
     b.title =
-      icon === "👑"
+      icon === "unit" + stage + "2"
         ? "Hero • powerful fighter"
-        : icon === "💎"
+        : icon === "unit" + stage + "3"
           ? "Hero • double harvest"
           : name;
     actions.append(b);
   }
   $("#evolve").innerHTML = planet
     ? "Lyra colony"
-    : (stage === 3 ? "Launch 🚀" : "Evolve ↑") + "<small>60 🍎  50 🪵</small>";
+    : (stage === 3 ? "Launch" : "Evolve ↑") +
+      "<small>60 " +
+      picture("food", "fruit") +
+      "  50 " +
+      picture("wood", "wood") +
+      "</small>";
 }
 menu();
 $("#evolve").onclick = () => {
@@ -503,14 +536,71 @@ function hit(e) {
           )),
   };
 }
+function adjust(turn, tilt, scale = 1) {
+  yaw += turn;
+  pitch = T.MathUtils.clamp(pitch + tilt, 0.42, 1.42);
+  zoom = T.MathUtils.clamp(zoom * scale, 7, 56);
+  hover = null;
+  cursor.visible = false;
+  camera();
+}
+function resetView() {
+  center.set(0, 0, 0);
+  yaw = 0;
+  pitch = 0.865;
+  zoom = 20;
+  adjust(0, 0);
+}
+for (const [title, path, run] of [
+  [
+    "Rotate left (Z)",
+    "M4 10a9 9 0 1 1 1 8M4 3v7h7",
+    () => adjust(-tau / 12, 0),
+  ],
+  [
+    "Rotate right (X)",
+    "M20 10a9 9 0 1 0-1 8M20 3v7h-7",
+    () => adjust(tau / 12, 0),
+  ],
+  ["Higher view (R)", "M4 16l8-8 8 8", () => adjust(0, 0.16)],
+  ["Lower view (F)", "M4 8l8 8 8-8", () => adjust(0, -0.16)],
+  ["Zoom in", "M4 12h16M12 4v16", () => adjust(0, 0, 0.8)],
+  ["Zoom out", "M4 12h16", () => adjust(0, 0, 1.25)],
+  ["Reset view (Space)", "M3 11l9-8 9 8M6 9v11h12V9", resetView],
+]) {
+  let button = document.createElement("button");
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
+  button.onclick = run;
+  $("#camera").append(button);
+}
+canvas.onpointercancel = () => {
+  orbit = drag = null;
+  $("#box").style.display = "none";
+};
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
+  if (e.button === 1 || (e.button === 0 && e.altKey)) {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    orbit = e;
+    return;
+  }
   if (!paused) {
     canvas.setPointerCapture(e.pointerId);
     drag = e;
   }
 };
 canvas.onpointermove = (e) => {
+  if (orbit) {
+    adjust(
+      (orbit.clientX - e.clientX) * 0.008,
+      (e.clientY - orbit.clientY) * 0.006,
+    );
+    orbit = e;
+    return;
+  }
   let { p, t } = hit(e);
   hover = t;
   cursor.visible = mode === "Build" || !!t;
@@ -535,6 +625,10 @@ canvas.onpointerleave = () => {
   cursor.visible = false;
 };
 canvas.onpointerup = (e) => {
+  if (orbit) {
+    orbit = null;
+    return;
+  }
   let a = drag;
   drag = null;
   $("#box").style.display = "none";
@@ -568,7 +662,7 @@ canvas.onpointerup = (e) => {
   if (p.length() < 24) order({ p });
 };
 canvas.onwheel = (e) => {
-  zoom = T.MathUtils.clamp(zoom + Math.sign(e.deltaY) * 2, 12, 56);
+  adjust(0, 0, Math.pow(1.12, Math.sign(e.deltaY)));
   camera();
 };
 map.onclick = (e) => {
@@ -583,9 +677,15 @@ map.onclick = (e) => {
     .clampLength(0, 23);
   camera();
 };
+function pauseIcon() {
+  const b = $("#pause");
+  b.setAttribute("aria-label", paused ? "Resume" : "Pause");
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="${paused ? "M2 1L17 9L2 17Z" : "M2 1h5v16H2ZM11 1h5v16h-5Z"}"/></svg>`;
+}
+pauseIcon();
 function pause() {
   paused = !paused;
-  $("#pause").textContent = paused ? "▶" : "Ⅱ";
+  pauseIcon();
   if (paused) say("Paused");
   else notice = 0;
 }
@@ -609,8 +709,7 @@ onkeydown = (e) => {
   if (k === "g") $("#actions button").click();
   if (k === " ") {
     e.preventDefault();
-    center.set(0, 0, 0);
-    camera();
+    resetView();
   }
   if (k === "p") pause();
 };
@@ -623,13 +722,7 @@ function html(s, v) {
 function hud() {
   html(
     "#stock",
-    "<b>🍎 " +
-      food +
-      "</b><b>🪵 " +
-      wood +
-      "</b><b>🐾 " +
-      units.length +
-      "/20</b>",
+    `<b>${picture("food", "Fruit")} ${food}</b><b>${picture("wood", "Wood")} ${wood}</b><b>${picture("unit" + stage + "0", "Population")} ${units.length}/20</b>`,
   );
   html(
     "#selection",
@@ -671,11 +764,11 @@ function hud() {
     mark(
       hover,
       hover.type === "wood" ? 3.6 : 1.6,
-      hover.type === "wood" ? "🪵 Gather wood" : "🍎 Gather fruit",
+      hover.type === "wood" ? "Gather wood" : "Gather fruit",
     );
   units.forEach((u) => {
     u.ring.visible = sel.includes(u);
-    if (u.hp < 99) mark(u, 2.3, u.down ? "Resting" : "♥ " + Math.ceil(u.hp));
+    if (u.hp < 99) mark(u, 2.3, u.down ? "Resting" : "HP " + Math.ceil(u.hp));
   });
   $("#marks").innerHTML = marks;
   ctx.fillStyle = planet ? "#4e377a" : "#167d8d";
@@ -693,25 +786,35 @@ function hud() {
   dot(new V(), "#72492a", 6);
   units.forEach((u) => dot(u.p, "white", 2.5));
   ctx.strokeStyle = "white";
-  ctx.strokeRect(
-    90 + (center.x - cam.right) * 3.5,
-    90 + (center.z - cam.top * 1.31) * 3.5,
-    cam.right * 7,
-    cam.top * 9.17,
-  );
+  ctx.save();
+  ctx.translate(90 + center.x * 3.5, 90 + center.z * 3.5);
+  ctx.rotate(-yaw);
+  let w = cam.right * 3.5,
+    h = (cam.top * 3.5) / Math.sin(pitch);
+  ctx.strokeRect(-w, -h, w * 2, h * 2);
+  ctx.beginPath();
+  ctx.moveTo(-5, -h);
+  ctx.lineTo(0, -h - 6);
+  ctx.lineTo(5, -h);
+  ctx.fillStyle = "white";
+  ctx.fill();
+  ctx.restore();
 }
 let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.25, (now - last) / 1000);
   last = now;
   let held = (a, b) => +(!!keys[a] || !!keys[b]);
+  let turn = Number(!!keys.x) - Number(!!keys.z),
+    tilt = Number(!!keys.r) - Number(!!keys.f);
+  if (turn || tilt) adjust(turn * dt * 1.8, tilt * dt);
   center
     .addScaledVector(
       point(
         held("d", "arrowright") - held("a", "arrowleft"),
         held("s", "arrowdown") - held("w", "arrowup"),
-      ),
-      dt * 15,
+      ).applyAxisAngle(up, yaw),
+      dt * Math.min(16, zoom * 0.8),
     )
     .clampLength(0, 23);
   camera();

@@ -10,7 +10,7 @@
     <header>
       <div class="panel" id="era"></div>
       <div class="panel" id="stock"></div>
-      <div><button id="help">?</button> <button id="pause">Ⅱ</button></div>
+      <div><button id="help">?</button> <button id="pause"></button></div>
     </header>
     <div id="quest"></div>
     <div id="gains"></div>
@@ -18,6 +18,7 @@
     <div id="box"></div>
     <output></output>
     <canvas width="180" height="180" id="map"></canvas>
+    <nav id="camera" aria-label="Camera"></nav>
     <footer>
       <div id="selection"></div>
       <div id="actions"></div>
@@ -36,8 +37,9 @@
         Build on clear grass near camp. Recruit heroes for combat. Injured units
         recover at camp.
       </p>
-      Pan with WASD, arrow keys or the map. Scroll to zoom. Space centers camp.
-      Esc cancels.
+      Pan with WASD, arrow keys or the map. Scroll to zoom. Drag with the middle
+      mouse button or Alt + left button to orbit. Z and X rotate, R and F tilt.
+      Space resets the view. Esc cancels.
       <p><button>Return to tribe</button></p>
     </dialog>
     <script type="module" src="/main.js"></script>
