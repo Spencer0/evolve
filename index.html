@@ -3,16 +3,36 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="./icons/unit00.png" />
+    <meta name="theme-color" content="#132726" />
+    <meta
+      name="description"
+      content="Grow a monkey tribe into an interstellar civilization in this browser strategy game."
+    />
+    <meta property="og:title" content="Wild Origins • Evolve" />
+    <meta
+      property="og:description"
+      content="Lead your tribe across two worlds in an original 3D strategy game."
+    />
+    <meta
+      property="og:image"
+      content="https://spencer0.github.io/evolve/icons/unit00.png"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <title>Evolve • Wild Origins</title>
-    <script type="module" crossorigin src="./assets/index-CGzTuO1K.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-a6QYsSgS.css">
+    <script type="module" crossorigin src="./assets/index-C1swHGhZ.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/geometry-CHiisoNi.js">
+    <link rel="modulepreload" crossorigin href="./assets/renderer-BiyM_rMZ.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DxOu08-P.css">
   </head>
   <body>
     <header>
       <div class="panel" id="era"></div>
       <div class="panel" id="stock"></div>
-      <div><button id="help">?</button> <button id="pause"></button></div>
+      <div id="tools">
+        <button id="speed">1×</button> <button id="optionsBtn">Menu</button>
+        <button id="help">?</button> <button id="pause"></button>
+      </div>
     </header>
     <button id="quest" aria-label="Open current objective"></button>
     <div id="regional"></div>
@@ -39,53 +59,13 @@
       <section id="shop" aria-label="Purchases and upgrades"></section>
       <div id="actions" aria-label="Commands"></div>
     </footer>
-    <dialog>
-      <h1>Wild Origins</h1>
-      <p>
-        Build the Workshop, gather flint and vine, then research Knotted rope in
-        Skills. Click the Journal to locate the shipyard and send workers there.
-        Build the boat before sailing on the Globe.
-      </p>
-      <p>
-        After the Workshop, open Industry to place a Cookhouse, Research hall or
-        Rune forge. Queue a recipe or set a stock target. Open Gear to equip
-        finished items. New recipes unlock with evolution.
-      </p>
-      <p>
-        Press M for the globe, T for skills and J for the journal. Open panels
-        pause time. Progress saves on this device. Reassign your crew after
-        reloading.
-      </p>
-      Click a tribe member or drag a box to select a group. Shift adds to your
-      selection. Press Q to select everyone. Click empty ground to deselect.
-      <p>
-        Right-click to move, harvest resources, or fight. You can also click a
-        resource or beast directly. Workers bring supplies back automatically.
-      </p>
-      <p>
-        Workers build on clear grass near camp. Explore patrols the coast. Arm
-        turns workers into guards. Disarm returns them to work.
-      </p>
-      <p>
-        Select the gold camp (C) for workers, baskets and evolution. Select the
-        green lodge for guards and training. Recruit heroes from the newest
-        structure. Right-click terrain with a building selected to set its rally
-        point. Injured units recover at camp.
-      </p>
-      <p>
-        Depleted building resources yield seeds. Plant to grow more. Right-click
-        scaffolding with workers selected to resume construction or add
-        builders.
-      </p>
-      <p>
-        Hover, tab to a command or hold it on touchscreens for details. Press
-        Space or Esc to skip evolution.
-      </p>
-      Pan with WASD, arrow keys or the map. Scroll to zoom. Drag with the middle
-      mouse button or Alt + left button to orbit. Z and X rotate, R and F tilt.
-      Space resets the view. Esc cancels.
-      <p><button>Return to tribe</button></p>
-    </dialog>
+    <dialog id="book"></dialog>
+    <aside id="ribbon">
+      <button id="idle"></button><button id="logBtn">Log</button>
+    </aside>
+    <div id="status"></div>
+    <div id="coach" hidden></div>
+    <div id="loading">Wild Origins <small>Preparing the island…</small></div>
     <dialog id="atlas">
       <div class="tabs">
         <button data-page="Globe">Globe</button
