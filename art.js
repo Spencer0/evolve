@@ -249,7 +249,7 @@ export function plant(g, type, s = 1, era = 0) {
     }
   }
 }
-export function island(other, era = 0, port = 0) {
+export function island(other, era = 0, port = 0, geo) {
   let [water, grass, light, shade, path] = [
     [0x29baca, 0x98cb44, 0xaad74a, 0x80bd44, 0xe3be69],
     [0x15858b, 0xb29c45, 0xd9a541, 0x989236, 0xe5924f],
@@ -259,7 +259,7 @@ export function island(other, era = 0, port = 0) {
   ][era];
 
   if (port) {
-    let tint = [0, 0x6ba4c5, 0xd98d51, 0x4e788a, 0xb7616b][port];
+    let tint = [0, 0x6ba4c5, 0xd98d51, 0x4e788a, 0xb7616b, 0x6a58bb][port];
     const hue = (c) => new T.Color(c).lerp(new T.Color(tint), 0.32).getHex();
     grass = hue(grass);
     shade = hue(shade);
@@ -318,6 +318,15 @@ export function island(other, era = 0, port = 0) {
       }
     }
   }
+  geo.draw(g);
+  function shape(mesh) {
+    const p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const ratio = geo.coast(Math.atan2(p.getZ(i), p.getX(i))) / 24;
+      p.setX(i, p.getX(i) * ratio);
+      p.setZ(i, p.getZ(i) * ratio);
+    }
+  }
   for (let [r, y, c] of [
     [29, -0.55, other ? 0x744ab3 : 0x60e4df],
     [26, -0.4, 0xffdf91],
@@ -325,9 +334,11 @@ export function island(other, era = 0, port = 0) {
   ]) {
     let m = part(g, c, 0, y - 0.8, 0, r, 0.8, r, 1);
     m.geometry = new T.CylinderGeometry(1, 1.04, 2, 64);
+    shape(m);
   }
   let ground = part(g, grass, 0, -0.21, 0, 23.8, 0.2, 23.8, 1);
   ground.geometry = new T.CylinderGeometry(1, 1, 2, 64);
+  shape(ground);
   for (let i = 0; i < 900; i++) {
     let a = rand() * tau,
       r = Math.sqrt(rand()) * 33,
@@ -337,7 +348,7 @@ export function island(other, era = 0, port = 0) {
       part(g, 0xbaffff, x, -0.52, z, 0.1 + rand(), 0.02, 0.08, 4);
       continue;
     }
-    if (r > 23) continue;
+    if (r > geo.coast(Math.atan2(z, x)) - 1) continue;
     part(
       g,
       rand() < 0.5 ? light : shade,
@@ -532,7 +543,7 @@ export function character(g, stage, kind) {
   let head = group(body, 0, 1.34, 0);
   head.rotation.x = -0.26;
   if (stage === 1) head.scale.set(1.04, 0.94, 1.02);
-  if (stage === 2) head.scale.set(0.88, 1, 0.95);
+  if (stage === 2) head.scale.set(0.72, 0.76, 0.78);
   if (stage === 3) head.scale.set(0.94, 1.11, 1);
 
   rounded(head, fur, 0, 0, 0, 0.585, 0.54, 0.515);
@@ -573,6 +584,12 @@ export function character(g, stage, kind) {
     rounded(leg, fur, 0, -0.09, 0, 0.143, 0.22, 0.15);
     rounded(leg, skin, 0, -0.19, 0.08, 0.147, 0.105, 0.194);
     legs.push(leg);
+  }
+  if (stage === 2) {
+    body.scale.y *= 1.21;
+    part(body, 0x343641, 0, 0.48, 0, 0.38, 0.075, 0.35, 1);
+    part(head, 0x69422c, 0, -0.33, 0.3, 0.37, 0.25, 0.25);
+    for (let l of legs) l.scale.y = 1.28;
   }
   if (stage === 2) {
     rounded(head, skin, 0, -0.08, 0.55, 0.065, 0.06, 0.043);

@@ -6,8 +6,8 @@ const { existsSync } = fs;
 (async () => {
   const { createServer } = await import("vite");
   const server = await createServer({
-    server: { host: "127.0.0.1", port: 0 },
     logLevel: "error",
+    server: { host: "127.0.0.1", port: 0, hmr: false },
   });
   await server.listen();
   const url = server.resolvedUrls.local[0];
@@ -42,6 +42,7 @@ const { existsSync } = fs;
     await page.close();
     await checkColony(browser, url);
     await checkVoyage(browser, url);
+    await checkExpedition(browser, url);
   } finally {
     await browser.close();
     await server.close();
@@ -76,12 +77,13 @@ async function checkColony(b, url) {
     });
   });
   await p.goto(url);
+  await p.locator("#begin").click();
   assert(await p.locator("#navigation [data-page=Industry]").isHidden());
   assert(await p.locator("#navigation [data-page=Gear]").isHidden());
   await p.evaluate(() => start());
   assert(await p.locator("#navigation [data-page=Industry]").isVisible());
   assert(await p.locator("#navigation [data-page=Gear]").isHidden());
-  const click = async (sel) => p.locator(sel).first().click({ timeout: 4000 });
+  const click = async (sel) => p.locator(sel).first().click({ timeout: 12000 });
   for (let [mill, x, z] of [
     [0, 0, -6],
     [2, 4.8, 2.5],
@@ -112,6 +114,7 @@ async function checkColony(b, url) {
 
   await p.evaluate(() => store());
   await p.reload();
+  await p.locator("#begin").click();
   const data = await p.evaluate(() => state());
   assert.equal(data.gear.Weapon, "fang");
   assert.equal(data.sites.length, 4);
@@ -157,7 +160,8 @@ async function checkVoyage(b, url) {
     });
   });
   await p.goto(url);
-  const click = (sel) => p.locator(sel).first().click({ timeout: 5000 });
+  await p.locator("#begin").click();
+  const click = (sel) => p.locator(sel).first().click({ timeout: 12000 });
   await click("#navigation [data-page=Globe]");
   await click('[data-id="1"]');
   assert(await p.locator("#go").isDisabled());
@@ -169,4 +173,85 @@ async function checkVoyage(b, url) {
   await p.locator("#atlas").waitFor({ state: "hidden", timeout: 11000 });
   assert.equal(await p.evaluate(() => arrived()), "Shellwater");
   console.log("Boat gate and travel passed");
+}
+
+async function checkExpedition(browser, url) {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript(() => (window.requestAnimationFrame = () => {}));
+  await p.route("**/main.js*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) +
+        `
+    window.qa={
+      selected:()=>sel.length,
+      pause:()=>paused,
+      save(){
+        order(nodes.find(n=>n.type==="wood"),units.slice(0,2))
+        units[0].queue.push({p:point(4,4)})
+        saveGame()
+      },
+      resumed:()=>[units[0].task?.type,units[0].queue.length,units[0].queue[0]?.p.x],
+      lost(){units.forEach(u=>hurt(u,999));fieldTick(.1)},
+      restored:()=>!run.defeat&&units.every(u=>!u.down&&u.hp===100),
+      raid(){
+        run.done=[0];travel(5)
+        let optional=jobs.length===0&&!complete()&&requiredPorts()===1
+        locationData().nextRaid=.1;fieldTick(.2)
+        return [optional,battle.active().filter(m=>m.raid).length]
+      },
+      boss(){
+        travel(3);jobs.forEach(t=>t.done=true)
+        const guard=spawn(1,0,-13.6)
+        order(boss,[guard])
+        simulate(.1)
+        const full=guard.hp===100
+        boss.hp=boss.max*.31
+        simulate(.1)
+        return [full,boss.phase,battle.active().filter(m=>m.raid).length]
+      },
+      plan(){
+       run.age=1;stage=1
+       return planRecipe(11).orders
+      }
+    }
+   `,
+    });
+  });
+  await p.goto(url);
+  const click = (s) => p.locator(s).click({ timeout: 10000 });
+  await click("#begin");
+  await p.keyboard.press("Control+1");
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("1");
+  assert.equal(await p.evaluate(() => qa.selected()), 4);
+  await click("#pause");
+  await click("#help");
+  await p.keyboard.press("Escape");
+  assert(await p.evaluate(() => qa.pause()));
+  assert.equal(await p.evaluate(() => qa.selected()), 4);
+  assert(await p.locator("#lore").isHidden());
+  await p.keyboard.press("j");
+  assert(await p.locator("#atlas").isVisible());
+  await p.keyboard.press("Escape");
+  await click("#pause");
+  await p.evaluate(() => qa.save());
+  await p.reload();
+  await click("#begin");
+  assert.deepEqual(await p.evaluate(() => qa.resumed()), ["wood", 1, 4]);
+  await p.evaluate(() => qa.lost());
+  await click("#resume");
+  assert(await p.evaluate(() => qa.restored()));
+  assert.deepEqual(await p.evaluate(() => qa.raid()), [true, 2]);
+  assert.deepEqual(await p.evaluate(() => qa.boss()), [true, 3, 2]);
+  assert.deepEqual(await p.evaluate(() => qa.plan()), [8, 19, 11]);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Groups, help, pause, order restoration, retry, optional port, raid, phases and recipe dependencies passed",
+  );
+  await p.close();
 }

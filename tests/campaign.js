@@ -1,3 +1,4 @@
+document.querySelector("#begin").click();
 // Runs inside the dev module via tests/play.cjs. Only normal game orders,
 // purchases and travel are used. Turn off rendering and advance in 0.2s ticks.
 function check(ok, msg) {
@@ -14,17 +15,28 @@ function check(ok, msg) {
 }
 function tickFor(seconds) {
   for (let i = 0; i < Math.ceil(seconds * 5); i++) {
-    time += 0.2;
-    units.forEach((u) => step(u, 0.2));
-    forest(0.2);
-    fieldTick(0.2);
-    manufacture(0.2);
+    check(!run.defeat, "Lost • " + run.defeat);
+    simulate(0.2);
   }
 }
 function until(test, msg, timeout = 360) {
   const start = run.elapsed;
   while (!test()) {
     tickFor(1);
+    if (run.elapsed - start >= timeout)
+      console.log(
+        JSON.stringify(
+          units.map((u) => [
+            u.kind,
+            u.p.x.toFixed(2),
+            u.p.z.toFixed(2),
+            u.task?.type,
+            u.load,
+            u.shift,
+          ]),
+        ),
+        JSON.stringify(jobs.map((t) => t.progress)),
+      );
     check(run.elapsed - start < timeout, msg);
   }
 }
@@ -57,11 +69,12 @@ function supply(fee) {
 function learn(i) {
   if (learned(i)) return;
   let n = skills(era())[i];
-  if (insightFee(i) && stock("insight") < insightFee(i)) {
+  if (insightCost(i) && stock("insight") < insightCost(i)) {
     supply([120, 80, 0, 0, 0]);
+    prod().mills[1].limit = insightCost(i);
     prod().mills[1].repeat = 4;
     if (!assigned(1).length) assignShift(1);
-    until(() => stock("insight") >= insightFee(i), "produce insight");
+    until(() => stock("insight") >= insightCost(i), "produce insight");
   }
   supply(n.fee);
   research(i);
@@ -77,7 +90,7 @@ function organize() {
 }
 function develop() {
   check(travelLock(1), "ship required");
-  supply([0, 40, 0, 0, 0]);
+  supply([0, houseCost(), 0, 0, 0]);
   let slot;
   for (let j = 0; j < 150; j++) {
     let p = point(Math.sin(j) * 7, Math.cos(j) * 7);
@@ -92,14 +105,22 @@ function develop() {
   until(() => tech > era(), "building");
   if (!era()) {
     assign(0, workers());
+    assign(1, workers());
+    for (let i = 0; i < 2; i++) {
+      until(() => wood >= housingPrice(), "housing");
+      select([], camp);
+      document.querySelector('[data-command="Housing"]').click();
+    }
+    assign(0, workers());
+    check(population() >= 18, "Housing limit");
     while (units.length < 13) {
       until(() => food >= 15, "worker cost");
       hire(0);
     }
     assign(0, workers());
     while (units.length < 18) {
-      until(() => food >= 25, "guard cost");
-      hire(1);
+      until(() => food >= 50, "guard cost");
+      hire(units.length === 17 ? 5 : units.length === 16 ? 4 : 1);
     }
   }
   if (!era()) {
@@ -123,13 +144,17 @@ function runMission() {
       let crew = workers()
         .filter((u) => u.shift == null)
         .slice(-3);
-      if (mission() === "defend")
+      if (run.port)
         order(
-          { p: t.p },
-          units.filter((u) => u.kind === 1),
+          { p: t.p, attackMove: true },
+          units.filter((u) => u.kind > 0),
         );
       order(t, crew);
-      until(() => t.progress === 1, "work " + t.label);
+      until(() => {
+        if (!t.done && t.progress < 1 && !crew.some((u) => u.task === t))
+          order(t, crew);
+        return t.progress === 1;
+      }, "work " + t.label);
       if (!t.done) {
         for (let i = 0; i < 38 && !t.done; i++) {
           if (t.traveler) order(t, crew);
@@ -139,7 +164,9 @@ function runMission() {
       check(t.done, "escort");
     }
   if (boss.hp) {
-    let fighters = units.filter((u) => u.kind === 1);
+    let fighters = units.filter((u) => u.kind > 0);
+    order({ p: point(0, 2) }, fighters);
+    tickFor(20);
     for (let i = 0; i < 12 && boss.hp; i++) {
       until(() => fighters.every((u) => !u.down), "recover");
       order(boss, fighters);
@@ -172,7 +199,7 @@ for (let epoch = 0; epoch < 5; epoch++) {
   check(run.done.length === 5, "all landings");
   learn(9);
   if (!planet) {
-    supply([60, 50, 0, 0, 0]);
+    supply([...evolveCost(), 0, 0, 0]);
     advance();
     check(transition.active, "evolution");
     transition.skip();

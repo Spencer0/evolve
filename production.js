@@ -38,7 +38,7 @@ export const facilities = [
   ],
 ];
 export const items = {
-  stew: ["Sunfruit stew", "Double walking speed for 90 seconds."],
+  stew: ["Sunfruit stew", "Move 30% faster for 45 seconds."],
   roast: ["Feast", "Regenerate 6 health per second for 90 seconds."],
   tea: [
     "Moon tea",
@@ -61,19 +61,34 @@ export const items = {
   pack: ["Woven sack", "+2 regional supplies per trip", "Tool", 2],
   chest: ["Courier frame", "+4 regional supplies per trip", "Tool", 4],
   warp: ["Gravity bag", "+7 regional supplies per trip", "Tool", 7],
+  ward: [
+    "Dawn choir",
+    "Allies within five steps take 15% less damage",
+    "Armor",
+    0.25,
+  ],
+  sap: ["Bloodleaf", "Restore 18% of damage dealt", "Weapon", 0.36, 0xfc5978],
+  wave: [
+    "Roaring tide",
+    "Splash damage against nearby foes",
+    "Weapon",
+    0.32,
+    0x68cfff,
+  ],
+  swift: ["Bramble gloves", "Gather twice as fast", "Tool", 1],
   seed: ["Seed", "Restore a depleted resource."],
   exotic: ["Rare extract", "Adds to the local overseas supply."],
 };
 // [facility, chapter, output, quantity, seconds, costs]
 export const recipes = [
-  [0, 0, "stew", 1, 14, { food: 35 }],
+  [0, 0, "stew", 1, 14, { food: 60 }],
   [0, 0, "roast", 1, 21, { food: 60, wood: 15 }],
   [0, 1, "tea", 1, 20, { food: 40, b: 8 }],
   [0, 2, "ration", 2, 30, { food: 60, silk: 1 }],
   [1, 0, "insight", 3, 18, { food: 30, wood: 18 }],
-  [1, 1, "insight", 10, 28, { a: 10, b: 10 }],
+  [1, 1, "insight", 4, 28, { a: 10, b: 10 }],
   [1, 2, "ink", 2, 22, { c: 10, insight: 2 }],
-  [1, 3, "insight", 24, 30, { ink: 1, food: 50 }],
+  [1, 3, "insight", 7, 30, { ink: 1, food: 50 }],
   [2, 0, "fang", 1, 14, { wood: 30, a: 6 }],
   [2, 0, "pack", 1, 14, { wood: 20, b: 5 }],
   [2, 0, "mantle", 1, 13, { wood: 25, food: 25 }],
@@ -90,7 +105,11 @@ export const recipes = [
   [3, 3, "ingot", 8, 18, { ink: 1, wood: 55 }],
   [4, 2, "culture", 3, 16, { food: 60, seed: 1 }],
   [4, 2, "seed", 3, 17, { food: 75 }],
-  [4, 2, "exotic", 18, 20, { culture: 1, b: 9 }],
+  [4, 2, "exotic", 6, 30, { culture: 2, b: 15, c: 2 }],
+  [2, 0, "sap", 1, 23, { food: 75, b: 12 }],
+  [2, 1, "wave", 1, 20, { ingot: 1, b: 12 }],
+  [2, 0, "swift", 1, 20, { wood: 35, b: 10 }],
+  [2, 2, "ward", 1, 28, { ingot: 2, silk: 1, ink: 1 }],
 ];
 export function makeProduction() {
   return {

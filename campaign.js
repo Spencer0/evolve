@@ -79,7 +79,7 @@ export const chapters = [
         45,
         153,
         "rescue",
-        "Escort the isolated clans to camp. Clear the ice bridge.",
+        "Escort the isolated clans to camp. Defeat Frost Tusk after the crossing.",
         "Frost Tusk",
       ],
       [
@@ -110,14 +110,14 @@ export const chapters = [
         4,
         78,
         "grid",
-        "Connect the three pumping stations to camp in sequence. Each connected plant produces fuel.",
+        "Connect the three pumping stations to camp in sequence. Each connected plant delivers copper and coal.",
       ],
       [
         "Red Quarry",
         -29,
         41,
         "salvage",
-        "Carry three precision bearings to the depot. Shut down the rogue drilling rig.",
+        "Carry three precision bearings to the depot. Defeat the Excavator.",
         "Excavator",
       ],
       [
@@ -229,6 +229,22 @@ export const chapters = [
     ],
   },
 ];
+// Optional excursions never count toward the five chapter milestones.
+for (const [a, name] of [
+  "Gull Sanctuary",
+  "Twilight Glacier",
+  "Sunken Mill",
+  "Quiet Nebula",
+  "Glass Garden",
+].entries()) {
+  chapters[a].places.push([
+    name,
+    [-50, 9, 56, -46, 52][a],
+    [103, -12, -141, 82, -91][a],
+    "wild",
+    "Optional expedition. Locate all four hidden sites and defeat the sovereign to earn a permanent trade route.",
+  ]);
+}
 const names = [
   [
     "Stone adzes",
@@ -287,25 +303,68 @@ const names = [
   ],
 ];
 export const effects = [
-  "Primary material veins yield 50% more per trip.",
+  "Harvest 50% more wood per trip.",
   "All units travel 28% faster in the field.",
   "Carry two extra regional resources per trip.",
-  "Triple the food brought back by foragers.",
-  "Camp healing and recovery are twice as fast.",
+  "Gain 50% more food per trip.",
+  "Double camp healing and shorten recovery.",
   "Halve incoming damage for the tribe.",
   "Build and restore field sites 35% faster.",
   "Gain two extra units per overseas harvest.",
   "Unlock this age’s special ability.",
 ];
+const variations = [
+  effects,
+  [
+    "Quarry crews gather twice as much basalt.",
+    "Ignore winter slow and move 15% faster.",
+    "Double all regional cargo.",
+    "Gain 8 food per regional delivery.",
+    "Recover health away from camp.",
+    "Guards take 65% less damage.",
+    "Build 50% faster.",
+    "Find 4 extra amber per delivery.",
+  ],
+  [
+    "Harvest double copper.",
+    "Double speed while carrying goods.",
+    "Carry four extra regional supplies.",
+    "Harvest twice as much grain.",
+    "Cut injury recovery to ten seconds.",
+    "Reduce incoming damage by 30% and boost attacks by 25%.",
+    "Double production speed.",
+    "Deliver 3 extra silica.",
+  ],
+  [
+    "Gather regional deposits twice as fast.",
+    "Move 45% faster.",
+    "Regional deliveries also yield 6 Prism.",
+    "Gain 3 spores every five seconds.",
+    "Heal allies near a mender twice as fast.",
+    "Take half damage and resist plasma storms.",
+    "Double building speed.",
+    "Collect 5 extra helium.",
+  ],
+  [
+    "Deliver three extra regional supplies.",
+    "Move twice as fast when returning to camp.",
+    "Double all regional cargo.",
+    "Food deposits replenish twice as fast.",
+    "Regenerate 3 health per second in the field.",
+    "Reduce injuries by 60%.",
+    "Work 70% faster on field orders.",
+    "Each stardust delivery grants one insight.",
+  ],
+];
 export const powers = [
   ["Harvest song", "Double every delivery for 25 seconds."],
   ["War cry", "Double damage and prevent wounds for 20 seconds."],
   ["Overdrive", "Double construction and field work for 30 seconds."],
-  ["Transmute", "Convert 80 Prism into 30 of each regional resource."],
   [
-    "Star pulse",
-    "Heal the party and inflict 20% of the guardian’s maximum health.",
+    "Transmute",
+    "Convert 80 Prism into 12 of each available regional resource.",
   ],
+  ["Star pulse", "Revive the party and increase damage by 60% for 12 seconds."],
 ];
 export const prerequisites = [
   [],
@@ -339,7 +398,7 @@ export function skills(a) {
             : "Unlock the next chapter."
           : i === 8
             ? powers[a][1]
-            : effects[i],
+            : variations[a][i],
       i,
     };
   });
@@ -353,20 +412,22 @@ export function available(i, learned, completed) {
   return prerequisites[i].every((k) => learned.includes(k));
 }
 export const instructions = {
+  wild: "Use Explore to reveal the coast. Move within three steps of each glowing marker. Bring a guard for the red one.",
   ship: "Select workers and click the shipyard south of camp. Build the hull, then open the globe.",
   salvage:
-    "Send gatherers to each cache. Return the cargo to camp before leaving.",
+    "Send a worker to each free cache. Carriers return to camp automatically. Protect them on the way back.",
   rescue:
     "Send a worker to each shelter. Keep a unit near each rescued traveler on the walk home.",
   light:
-    "Activate the numbered towers in order. Workers must stay until the light turns green.",
-  hunt: "Finish the bait stations to lure out the herd leader.",
+    "Light each tower in order. Start the next within 80 seconds or the last light goes out.",
+  hunt: "Food draws scavengers to each bait station. Clear them to lure out the herd leader.",
   defend:
     "Build each sanctuary with workers and keep a guard or champion within six steps.",
-  grid: "Build nodes in numerical order. Each live node generates one extra material every five seconds.",
+  grid: "Build generators in order. Each supplies five material and two local resources every five seconds.",
   sync: "Assign separate workers to all three pylons. Keep them staffed simultaneously.",
 };
 export const stationNames = {
+  wild: "Optional",
   ship: "Shipyard",
   salvage: "Cache",
   rescue: "Shelter",
@@ -378,6 +439,10 @@ export const stationNames = {
 };
 export function jobFee(a, port, i) {
   if (port === 0) return [50 + a * 10, 95 + a * 15, 24 + a * 3, 24 + a * 3, 0];
+  const type = chapters[a].places[port][3];
+  if (type === "salvage") return [0, 0, 0, 0, 0];
+  if (type === "rescue") return [35 + 10 * a, 0, 0, 0, 0];
+  if (type === "hunt") return [65, 0, 0, 0, 0];
   const cost = [35 + 10 * a, 50 + 15 * a, 0, 0, 0];
   cost[2 + ((i + port) % 3)] = 30 + 6 * a;
   cost[2 + ((i + port + 1) % 3)] = 14 + 3 * a;
@@ -401,19 +466,29 @@ export function createCampaign() {
 
 export const legacies = [
   [
-    ["Seed keepers", "Every tree or vein yields two seeds."],
-    ["Trade winds", "Each newly secured port awards 80 extra food."],
+    [
+      "Seed keepers",
+      "Each depleted tree or vein provides two seeds and 12 material.",
+    ],
+    [
+      "Trade winds",
+      "Each newly secured port awards 160 extra food and 10 local supplies.",
+    ],
+    ["Village life", "Four additional housing spaces."],
   ],
   [
     ["Iron hide", "All units take 15% less damage."],
     ["Clan lore", "Receive six insight on arrival in each new chapter."],
+    ["Trailblazers", "Move 18% faster."],
   ],
   [
     ["Clockwork", "Production runs 25% faster."],
-    ["Field labs", "Each overseas deposit delivers one extra unit per trip."],
+    ["Field labs", "Each overseas deposit delivers two extra units per trip."],
+    ["Fortitude", "Heal 2 health per second away from camp."],
   ],
   [
     ["Twin suns", "Special ability cooldown falls to 45 seconds."],
     ["Starlight", "Everyone deals 30% more damage."],
+    ["Unity", "Each regional delivery yields three extra supplies."],
   ],
 ];

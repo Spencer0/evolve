@@ -1,0 +1,561 @@
+body {
+  background: #103230;
+}
+#loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  background: radial-gradient(#264b43, #0e2026);
+  font: bold 45px Georgia;
+  color: #ffda9f;
+  z-index: 90;
+}
+#book {
+  font: 18px/1.45 Georgia;
+  color: #f8eed1;
+  width: min(545px, 95vw);
+  max-height: 94dvh;
+  padding: 26px 32px;
+  border: 6px ridge #cc974f;
+  background: radial-gradient(ellipse at top, #2e544a, #132a2c 67%, #0f1e20);
+  box-shadow:
+    inset 0 0 0 3px #1e1410,
+    inset 0 0 0 4px #967342,
+    0 14px 60px #000a;
+  scrollbar-color: #c49959 #1e3234;
+  cursor: auto;
+}
+#book::backdrop {
+  background: #05151588;
+  backdrop-filter: blur(4px);
+}
+body:has(#book[open] #begin)
+  :is(
+    header,
+    #quest,
+    footer,
+    #camera,
+    #navigation,
+    #regional,
+    #status,
+    #ribbon,
+    #marks,
+    #coach,
+    output
+  ) {
+  visibility: hidden;
+}
+body:has(#book[open] #begin) {
+  background: radial-gradient(ellipse at center, #45795c, #133e37 65%, #071a20);
+}
+#book button,
+#ribbon button,
+#tools button {
+  font: bold 16px Georgia;
+  padding: 10px 14px;
+}
+#book .cover {
+  text-align: center;
+  padding: 6px;
+}
+#book h1,
+#book h2 {
+  margin: 6px auto 10px;
+  color: #ffe1a5;
+  text-shadow:
+    0 3px #6c371c,
+    0 5px #1e0f0b;
+}
+#book h1 {
+  font: bold clamp(35px, 5vw, 60px)/1.12 Georgia;
+  letter-spacing: -2px;
+}
+#book small {
+  font: bold 13px/1.7 Georgia;
+  letter-spacing: 3px;
+  color: #a0e5cc;
+}
+#book .primary {
+  display: block;
+  width: 100%;
+  margin: 22px auto 12px;
+  background: linear-gradient(#50895e, #235343);
+  border-color: #e3b461;
+  padding: 16px;
+  font-size: 21px;
+}
+#book .row {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#book .wide {
+  width: 100%;
+  margin: 5px auto;
+  padding: 14px;
+}
+#book label,
+#book summary {
+  display: block;
+  margin: 12px auto;
+  cursor: pointer;
+}
+#book summary {
+  color: #ffda85;
+}
+#book p {
+  margin: 12px 0 18px;
+}
+#book input {
+  accent-color: #ffcf7b;
+  cursor: pointer;
+}
+#book select,
+#atlas select,
+#atlas input {
+  background: #112224;
+  color: #ffdf95;
+  border: 2px ridge #b78448;
+  padding: 7px;
+  font: bold 16px Georgia;
+  max-width: 100%;
+}
+#atlas select {
+  width: 100%;
+  margin-bottom: 12px;
+}
+#atlas input {
+  width: 92px;
+}
+.medallion {
+  position: relative;
+  border: 5px ridge #f5ba5d;
+  border-radius: 50%;
+  width: 108px;
+  height: 108px;
+  margin: 20px auto;
+  background: radial-gradient(#ffd688, #9b572a);
+  box-shadow:
+    0 0 0 6px #152b24,
+    0 0 0 7px #9a8043,
+    0 0 48px #61ce8b73;
+}
+.medallion img {
+  width: 100%;
+  margin-top: -3px;
+}
+.orbit {
+  height: 95px;
+  width: 95px;
+  border-radius: 50%;
+  box-shadow: 0 0 45px #fb7838;
+  background: radial-gradient(circle at 30% 25%, #ffe17c, #bd3e25 50%, #351344);
+  margin: 26px auto;
+}
+.finale .orbit {
+  background: radial-gradient(
+    circle at 27% 25%,
+    #c9fff9,
+    #4cbe95 30%,
+    #167798 50%,
+    #442c67 75%
+  );
+  box-shadow: 0 0 42px #60ebed;
+  animation: rise 2.4s ease-out;
+}
+.finale .orbit i {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 25px #ba8aff;
+  background: radial-gradient(
+    circle at 30% 20%,
+    #fff,
+    #e696de 35%,
+    #624b98 60%,
+    #180e36
+  );
+  transform-origin: 48px 48px;
+  animation: satellite 12s linear infinite;
+}
+.finale h1 {
+  animation: rise 3s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: scale(0.25) translateY(60px);
+  }
+}
+@keyframes satellite {
+  from {
+    transform: rotate(0deg) translateX(90px);
+  }
+  to {
+    transform: rotate(360deg) translateX(90px);
+  }
+}
+.life {
+  margin: 4px auto;
+  height: 6px;
+  min-width: 50px;
+  background: #270f0a;
+}
+.life div {
+  height: 100%;
+}
+#ribbon,
+#status,
+#coach {
+  position: absolute;
+  z-index: 2;
+}
+#ribbon {
+  left: max(18px, calc(50% - 624px));
+  bottom: calc(var(--hud) + 12px);
+  display: flex;
+  gap: 4px;
+}
+#ribbon button {
+  padding: 7px 12px;
+}
+#status,
+#coach {
+  background: #11211fed;
+  border: 2px ridge #c69551;
+  box-shadow: 0 2px 5px #121f1b70;
+  font: 16px/1.35 Georgia;
+  color: #fff3cd;
+  pointer-events: none;
+}
+#status {
+  bottom: calc(var(--hud) + 12px);
+  right: 20px;
+  padding: 6px 12px;
+  max-width: 34vw;
+}
+#status:empty {
+  display: none;
+}
+#coach {
+  left: 22px;
+  top: 195px;
+  padding: 10px 14px;
+  width: 246px;
+  border-left: 4px solid #87e6b8;
+}
+#stock em {
+  font: 14px Georgia;
+  color: #89eeae;
+}
+#actions:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#actions:has(> :nth-child(5)) button,
+#actions:has(> :nth-child(5)) small {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#shop:has(> :nth-child(4)) span {
+  display: none;
+}
+#shop:has(> :nth-child(4)) button {
+  font-size: 14px;
+}
+#actions button:hover::before,
+#shop button:hover::before {
+  content: attr(data-hotkey);
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 12px;
+  color: #ffda67;
+}
+#shop button {
+  position: relative;
+}
+.large #atlas,
+.large #book {
+  font-size: 21px;
+}
+.large :is(#atlas, #book, #navigation, #regional) button,
+.large #details,
+.large #coach,
+.large #quest {
+  font-size: 19px;
+}
+.contrast #world {
+  filter: hue-rotate(32deg) saturate(1.22);
+}
+.contrast #regional button {
+  color: #fff !important;
+  border-color: #80caff;
+}
+body.still * {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}
+#marks {
+  z-index: 0;
+}
+#tools {
+  white-space: nowrap;
+}
+#tools button {
+  padding: 10px;
+  vertical-align: top;
+}
+#stock {
+  max-width: 52vw;
+}
+#atlas .recipe ul {
+  margin: 4px 0;
+  padding-left: 24px;
+}
+@media (max-width: 1250px) {
+  #stock em {
+    display: none;
+  }
+  #coach {
+    width: 212px;
+    font-size: 15px;
+    top: 205px;
+  }
+  #tools button {
+    padding: 8px;
+  }
+  #regional button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 950px) {
+  #coach {
+    font-size: 14px;
+    top: 204px;
+    left: 10px;
+    width: 178px;
+  }
+  #status {
+    max-width: 27vw;
+    font-size: 13px;
+  }
+  #tools button {
+    padding: 6px;
+  }
+}
+@media (max-width: 760px) {
+  #stock {
+    max-width: none;
+  }
+  #book {
+    padding: 16px;
+    font-size: 16px;
+  }
+  #tools button {
+    padding: 6px;
+    font-size: 15px;
+  }
+  #era {
+    min-width: 0;
+    padding: 7px 9px;
+  }
+  #coach {
+    top: 270px;
+    width: min(80vw, 290px);
+    font-size: 14px;
+    padding: 7px;
+  }
+  #ribbon {
+    bottom: calc(var(--hud) + 100px);
+    left: 10px;
+  }
+  #status {
+    bottom: calc(var(--hud) + 97px);
+    right: 10px;
+    max-width: 52vw;
+  }
+  #ribbon button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  #regional button {
+    font-size: 12px;
+  }
+  #actions:has(> :nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 1fr);
+  }
+  #actions:has(> :nth-child(5)) img,
+  #actions:has(> :nth-child(5)) i {
+    display: none;
+  }
+  #actions:has(> :nth-child(5)) button,
+  #actions:has(> :nth-child(5)) small {
+    font-size: 11px;
+  }
+  #shop:has(> :nth-child(4)) {
+    grid-template-rows: repeat(2, 1fr);
+  }
+  #shop:has(> :nth-child(4)) i {
+    display: none;
+  }
+}
+@media (max-width: 410px) {
+  header {
+    left: 9px;
+    right: 9px;
+  }
+  #tools button {
+    padding: 6px 4px;
+  }
+  #era {
+    font-size: 17px;
+  }
+  #era img {
+    max-width: 35px;
+  }
+}
+@media (max-height: 680px) {
+  #coach {
+    display: none;
+  }
+  #book .medallion {
+    width: 66px;
+    height: 66px;
+    margin: 12px auto;
+  }
+}
+html {
+  min-height: 100%;
+  background: #0e302e;
+}
+#book:has(#begin)::backdrop {
+  background: radial-gradient(ellipse at center, #12201622, #0c1e25bb);
+  backdrop-filter: blur(3px);
+}
+#tools {
+  flex-shrink: 0;
+}
+#era {
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  #era {
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    max-width: 230px;
+    font-size: 16px;
+    height: 60px;
+  }
+  #era small {
+    display: none;
+  }
+  #era i {
+    margin-right: 4px;
+  }
+  #era i img {
+    width: 32px;
+  }
+  #tools button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 760px) {
+  #navigation #power {
+    top: 86px;
+    right: 0;
+  }
+  #navigation {
+    width: calc(100% - 20px);
+    justify-content: start;
+  }
+  #coach {
+    top: 276px;
+  }
+}
+@keyframes flyToStore {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-30px);
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--pickup-x), var(--pickup-y)) scale(0.7);
+  }
+}
+#gains span {
+  animation-name: flyToStore;
+}
+@media (min-width: 950px) and (min-height: 570px) {
+  #coach:not([hidden]) {
+    display: block;
+  }
+}
+@media (max-width: 1130px) {
+  #regional {
+    max-width: 45vw;
+    white-space: normal;
+    justify-content: center;
+  }
+  #regional button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 850px) {
+  #regional {
+    max-width: 57vw;
+  }
+}
+@media (max-width: 760px) {
+  #regional {
+    max-width: 100vw;
+  }
+}
+@media (min-width: 541px) and (max-width: 760px) {
+  #era {
+    min-width: 220px;
+  }
+  #status,
+  #ribbon {
+    bottom: calc(var(--hud) + 8px);
+  }
+  #status {
+    max-width: 42vw;
+  }
+}
+@media (max-width: 760px) {
+  #marks span {
+    max-width: 170px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) and (max-width: 760px) {
+  #navigation {
+    top: 62px;
+  }
+  #regional {
+    top: 104px;
+  }
+  #stock {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  #regional button {
+    font-size: 11px;
+  }
+}

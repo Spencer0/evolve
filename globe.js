@@ -1,3 +1,4 @@
+import { settings } from "./sound";
 import { Vector3, IcosahedronGeometry } from "three";
 import { chapters } from "./campaign";
 
@@ -244,11 +245,7 @@ export function globe(canvas, a, port, completed, select) {
     voyage(to, land) {
       const start = performance.now();
       function tick(now) {
-        let t = Math.min(
-          1,
-          (now - start) /
-            (matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 2400),
-        );
+        let t = Math.min(1, (now - start) / (settings.still ? 1 : 2400));
         let v = direction(places[port])
           .lerp(direction(places[to]), t)
           .normalize();

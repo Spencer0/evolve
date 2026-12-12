@@ -1,0 +1,13 @@
+{
+  "name": "Wild Origins • Evolve",
+  "short_name": "Wild Origins",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#132726",
+  "background_color": "#132726",
+  "icons": [
+    { "src": "icons/unit00.png", "sizes": "160x160", "type": "image/png" },
+    { "src": "icons/sun.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -73,7 +73,37 @@ export function landmark(g, type, i) {
     part(g, 0x84fff4, 0, 2.22, 0, 0.42, 0.75, 0.42, 4);
   }
 }
-export function guardian(g, a) {
+export function guardian(g, a, port) {
+  if (a === 4) {
+    const tone = [0, 0x78ffe3, 0, 0xffb650, 0xe439ac][port];
+    const n = port === 1 ? 4 : port === 3 ? 7 : 12;
+    part(g, 0x241344, 0, 1.9, 0, 1.44, port === 4 ? 2.3 : 1.35, 1.35);
+    part(g, tone, 0, 2, 1.12, 0.68, 0.71, 0.51);
+    part(g, 0x191529, 0, 2, 1.51, 0.18, 0.52, 0.22, 4);
+    for (let j = 0; j < n; j++) {
+      const root = group(g);
+      root.rotation.y = (tau * j) / n;
+      if (port === 3) {
+        part(root, tone, 2.1, 2, 0, 0.23, 1, 0.51, 4).rotation.z = 1.57;
+        part(root, 0xffe88c, 1.84, 2, 0, 0.15, 0.17, 0.86);
+      } else {
+        part(root, tone, 1.42, 0.91, 0, 0.41, 1.28, 0.39, 4).rotation.z = 0.74;
+        part(
+          root,
+          0x392353,
+          1.52,
+          2.6,
+          0,
+          0.45,
+          port === 4 ? 1.78 : 1,
+          0.46,
+          2,
+        ).rotation.z = -0.48;
+        if (port === 4) part(root, tone, 2.04, 3.98, 0, 0.22, 0.55, 0.22, 4);
+      }
+    }
+    return;
+  }
   if (a === 1) return mammoth(g);
   if (a === 0) {
     part(g, 0xe45326, 0, 1, 0, 1.63, 0.86, 1.43);

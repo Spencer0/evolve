@@ -33,32 +33,12 @@ for (let i = 0; i < 4; i++) {
   rings.push(m);
   stageScene.add(m);
 }
-let audio;
-function chime() {
-  if (!window.AudioContext || !navigator.userActivation?.hasBeenActive) return;
-  audio ??= new AudioContext();
-  audio.resume();
-  for (const [i, f] of [
-    261.63, 392, 523.25, 659.25, 784, 1046.5, 1308.13,
-  ].entries()) {
-    const osc = audio.createOscillator(),
-      gain = audio.createGain(),
-      at = audio.currentTime + [0, 0.41, 0.77, 1.06, 1.29, 1.87, 2.04][i];
-    osc.frequency.value = f;
-    osc.connect(gain);
-    gain.connect(audio.destination);
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.046, at + 0.045);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.55);
-    osc.start(at);
-    osc.stop(at + 1.6);
-  }
-}
+import { sound, settings } from "./sound";
 const smooth = T.MathUtils.smoothstep;
 export const transition = {
   active: false,
   start(renderer, stage, resources, title, commit) {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = settings.still;
     Object.assign(this, {
       active: true,
       renderer,
@@ -83,7 +63,7 @@ export const transition = {
     veil.hidden = false;
     document.body.classList.add("evolving");
     document.activeElement?.blur();
-    if (!still) chime();
+    sound("evolve");
     this.frame(this.startTime);
   },
   change() {

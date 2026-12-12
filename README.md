@@ -2,7 +2,7 @@
 
 [Play in the browser](https://spencer0.github.io/evolve/)
 
-Lead four monkeys from Sunleaf Cay through five chapters on Earth and Lyra. Each port opens a local RTS map. The globe connects ports by ship.
+Lead four monkeys from Sunleaf Cay through five chapters on Earth and Lyra. Each chapter has five main ports and one optional discovery expedition. Each port opens a local RTS map. The globe connects ports by ship.
 
 ## First voyage
 
@@ -12,16 +12,22 @@ Lead four monkeys from Sunleaf Cay through five chapters on Earth and Lyra. Each
 4. Build a Research hall in Industry. Queue Insight or choose Maintain to keep a target quantity in stock. Assign up to three workers per building. Field orders take them off shift.
 5. Serve meals in Industry and equip units in Gear after building a Rune forge. Unequip an item to return it to stores for an upgrade.
 
-Secure five ports, master two skill paths, then research the chapter's final skill. Advance at camp. Regional supplies and skills reset at each age. Production buildings, finished goods and permanent legacies carry over.
+Secure five ports, master two skill paths, then research the chapter's final skill. Advance at camp. Regional supplies, insight and skills reset at each age. Production buildings, finished goods, trade contracts, heroes and permanent legacies carry over.
+
+## Expeditions
+
+Upgrade housing at camp to grow the tribe. Train guards, menders, rangers and specialists at the lodge. Send a party to protect workers on contested deposits. Raiders can destroy the camp, and a full party wipe ends the expedition. Regroup to try the port again.
+
+Use Explore to find ruins, caches, allies and hidden guardians. The Journal shows trade contracts. The clock button cycles between normal, double and triple speed.
 
 ## Controls and saving
 
-Drag to select, Shift-click to add, and right-click to move or interact. Press I for idle workers, Q for everyone and C for camp. Pan with WASD, zoom with the wheel and orbit with middle drag. Space recenters. M opens the Globe, T opens Skills and J opens the Journal.
+Drag to select, Shift-click units to add, and right-click to move or interact. Shift queues orders. Ctrl + 1–9 stores groups and the number alone recalls one. Double-click selects matching units. Drag with two fingers to pan and pinch to zoom. Press I for idle workers, Q for everyone and C for camp. Pan with WASD, zoom with the wheel and orbit with middle drag. Space recenters. M opens the Globe, T opens Skills and J opens the Journal.
 
-The game pauses in management screens. One local save is kept per browser profile and site. Production shifts resume after reloading. Reassign field orders. Use New campaign in the Journal to reset.
+The game pauses in management screens. Menu → Campaigns manages three browser-local saves and JSON file backups. After installation, the production site can reopen offline. Use the same browser profile and site to keep saves.
 
 ## Development
 
 Use Node 20 or later. Run `npm ci`, then `npm run dev`. Use `npm run build` for the static site in `dist/`.
 
-Run `npm test` with Chromium installed at `/usr/bin/chromium`, set `CHROME_PATH` or install the test browser with `npx playwright install chromium`. The campaign simulation advances the game clock in 0.2-second steps, skipping rendering, voyages and cinematics. Its duration is a balance benchmark. Separate browser tests use seeded supplies to exercise the management screens, save restoration and first voyage.
+Run `npm test` with Chromium installed at `/usr/bin/chromium`, set `CHROME_PATH` or install the test browser with `npx playwright install chromium`. The campaign simulation advances the game clock in 0.2-second steps, skipping rendering, voyages and cinematics. Its duration is a balance benchmark. Browser tests cover the menus, saved orders, first voyage, defeat and retry, combat phases and production. See [the playtest tracker](REVIEW.md) for coverage and limitations.
