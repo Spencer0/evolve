@@ -40,7 +40,8 @@ sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.024;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffdba2, 1.68));
 const up = new V(0, 1, 0);
-const picture = (id, alt = "") => `<img src="./icons/${id}.png" alt="${alt}">`;
+const picture = (id, alt = "") =>
+  `<img src="./icons/${id}.${["compass", "training", "flag", "stop"].includes(id) ? "svg" : "png"}" alt="${alt}">`;
 let yaw = 0,
   pitch = 0.865,
   orbit,
@@ -109,6 +110,14 @@ function ring(parent, r, color) {
   m.position.y = 0.096;
   return m;
 }
+let building = null,
+  baskets = false,
+  training = false;
+const camp = { name: "Tribe camp", p: point(-1.6, -1.8) },
+  lodge = { name: "Guard lodge", p: point(1.5, -2.3) };
+const structures = () => [camp, lodge, ...sites];
+const canGather = (u) => u.kind === 0 || u.kind === 3;
+const selectionRing = ring(scene, 1, 0xffff80);
 const cursor = ring(scene, 1, 0xffed65);
 function spawn(kind, x = rand() * 3 - 1.5, z = 3) {
   let g = group(scene, x, 0, z),
@@ -228,17 +237,18 @@ function say(msg) {
   $("output").textContent = msg;
   notice = performance.now() + 2800;
 }
-function order(t) {
-  if (!sel.length) {
-    say("Select a unit first • Q selects all");
+function order(t, group = sel) {
+  if (t.type && t !== boss) group = group.filter(canGather);
+  if (!group.length) {
+    say("Select a worker to gather or a unit to command");
     return;
   }
-  sel.forEach((u, i) => {
+  group.forEach((u, i) => {
     if (u.down) return;
-    let angle = (i * tau) / sel.length,
-      r = sel.length === 1 ? 0 : Math.sqrt(sel.length) * 0.56;
+    let angle = (i * tau) / group.length,
+      r = group.length === 1 ? 0 : Math.sqrt(group.length) * 0.56;
     u.offset = point(Math.sin(angle), Math.cos(angle)).multiplyScalar(
-      Math.max(t === boss ? 2.4 : 1.55, sel.length * 0.19),
+      Math.max(t === boss ? 2.4 : 1.55, group.length * 0.19),
     );
     u.task = t.type
       ? t
@@ -250,7 +260,7 @@ function order(t) {
         };
     u.wait = 0;
   });
-  mode = "";
+  cancelMode();
 }
 function step(u, dt) {
   let t = u.task;
@@ -298,7 +308,8 @@ function step(u, dt) {
       working = true;
       boss.hp = Math.max(
         0,
-        boss.hp - dt * [3, 17, 32, 20][u.kind] * (stage + 1),
+        boss.hp -
+          dt * [3, 17, 32, 20][u.kind] * (training ? 1.25 : 1) * (stage + 1),
       );
       u.hp -= dt * [22, 10, 7, 8][u.kind];
       if (u.hp <= 0) {
@@ -318,7 +329,7 @@ function step(u, dt) {
       if (u.wait > 1.55) {
         u.wait = 0;
         u.load = t.type;
-        u.amount = (u.kind === 3 ? 14 : 6) + stage * 2;
+        u.amount = (u.kind === 3 ? 14 : 6) + (baskets ? 4 : 0) + stage * 2;
         u.cargo = part(
           u.g,
           t.type === "food" ? 0xff4115 : 0x99512c,
@@ -330,6 +341,9 @@ function step(u, dt) {
           0.34,
         );
       }
+    } else if (t.route) {
+      t.index = (t.index + 1) % t.route.length;
+      t.p = t.route[t.index];
     } else u.task = null;
   }
   u.body.position.y =
@@ -356,15 +370,20 @@ function cost(f, w) {
   return true;
 }
 function hire(k) {
-  if (k && tech <= stage)
+  if (k >= 2 && tech <= stage)
     return say("Build the " + houses[stage + planet] + " first");
   if (k >= 2 && units.some((u) => u.kind === k))
     return say("Already recruited");
   if (units.length >= 20) return say("Tribe is full");
   if (cost([15, 25, 35, 35][k], 0)) {
-    let u = spawn(k);
-    sel = [u];
-    order({ p: point(rand() * 5 - 2.5, 4) });
+    const origin = building || camp;
+    let u = spawn(k, origin.p.x, origin.p.z + 1.6);
+    order(
+      { p: origin.rally || origin.p.clone().add(point(rand() * 3 - 1.5, 4)) },
+      [u],
+    );
+    say(["Worker", "Guard", ...heroes[stage]][k] + " recruited");
+    menu();
   }
 }
 function build(p) {
@@ -377,12 +396,11 @@ function build(p) {
     return say("Choose open ground 5–11 steps from camp");
   if (!cost(0, 40)) return;
   let g = group(scene, p.x, 0, p.z);
-  hut(g, stage + 1);
-  sites.push({ g, p });
+  hut(g, stage + planet + 1);
+  sites.push({ g, p, name: houses[stage + planet] });
   g.scale.setScalar(0.01);
   tech++;
-  mode = "";
-  menu();
+  select([], sites.at(-1));
   if (planet) {
     won = true;
     say("Beacon online • Two worlds united!");
@@ -400,6 +418,8 @@ function advance() {
   if (!cost(60, 50)) return;
   if (stage === 3) {
     planet = 1;
+    building = camp;
+    camp.rally = lodge.rally = null;
     world();
     units.forEach((u, i) => {
       u.task = null;
@@ -416,6 +436,43 @@ function advance() {
   }
   menu();
 }
+function cancelMode() {
+  mode = "";
+  notice = 0;
+  cursor.visible = false;
+  $("#actions .active")?.classList.remove("active");
+}
+function select(next, site = null) {
+  cancelMode();
+  building = site;
+  sel = next;
+  menu();
+}
+function explore() {
+  sel.forEach((u, i) => {
+    if (u.down) return;
+    const start = Math.atan2(u.p.x, u.p.z) + i * 0.35;
+    const route = Array.from({ length: 10 }, (_, j) => {
+      const angle = start + (j * tau) / 10;
+      return point(Math.sin(angle), Math.cos(angle)).multiplyScalar(
+        18 + (i % 4),
+      );
+    });
+    u.task = { route, index: 0, p: route[0] };
+  });
+  say("Scouting the coastline • Stop to end patrol");
+}
+function convert(from, to) {
+  const candidates = sel.filter((u) => u.kind === from && !u.down);
+  if (!candidates.length) return say("Resting units must recover first");
+  if (to === 1 && !cost(10 * candidates.length, 0)) return;
+  for (let u of candidates) {
+    u.kind = to;
+    u.task = null;
+    dress(u);
+  }
+  menu();
+}
 function menu() {
   $("#era").innerHTML =
     "<i>" +
@@ -428,82 +485,160 @@ function menu() {
     ages[stage];
   let actions = $("#actions");
   actions.replaceChildren();
-  for (let [icon, name, label, fn] of [
-    [
+  const unit = (k) => "unit" + stage + k;
+  const price = (n, type = "food") => n + " " + picture(type, type);
+  function action(icon, name, label, tip, fn) {
+    const b = document.createElement("button");
+    b.innerHTML =
+      "<i>" + picture(icon) + "</i>" + name + "<small>" + label + "</small>";
+    b.title = tip;
+    b.dataset.command = name;
+    b.disabled = !fn;
+    b.onclick = () => {
+      if (paused) return;
+      cancelMode();
+      fn();
+      if (mode) b.classList.add("active");
+    };
+    actions.append(b);
+  }
+  function target(name, msg) {
+    return () => {
+      mode = name;
+      say(msg);
+    };
+  }
+  function recruit(k) {
+    const taken = k >= 2 && units.some((u) => u.kind === k);
+    action(
+      unit(k),
+      ["Worker", "Guard", ...heroes[stage]][k],
+      taken ? "Joined" : price([15, 25, 35, 35][k]),
+      [
+        "Train a worker",
+        "Train a guard",
+        "Recruit a champion",
+        "Recruit a master gatherer",
+      ][k],
+      taken ? null : () => hire(k),
+    );
+  }
+  if (building) {
+    if (building === camp) {
+      recruit(0);
+      action(
+        "gather",
+        "Baskets",
+        baskets ? "Learned" : price(25, "wood"),
+        "Carry 4 more per trip",
+        baskets
+          ? null
+          : () => {
+              if (cost(0, 25)) {
+                baskets = true;
+                menu();
+                say("All gatherers carry 4 more per trip");
+              }
+            },
+      );
+    } else if (building === lodge) {
+      recruit(1);
+      action(
+        "training",
+        "Training",
+        training ? "Learned" : price(30, "wood"),
+        "Increase attack by 25%",
+        training
+          ? null
+          : () => {
+              if (cost(0, 30)) {
+                training = true;
+                menu();
+                say("Tribe attack increased by 25%");
+              }
+            },
+      );
+    } else if (building === sites.at(-1) && tech > stage) {
+      recruit(2);
+      recruit(3);
+    } else {
+      recruit(0);
+      recruit(1);
+    }
+    action(
+      "flag",
+      "Rally",
+      "Set point",
+      "Set destination for new units",
+      target("Rally", "Choose a rally point on land"),
+    );
+    if (
+      !planet &&
+      (building === camp || (building === sites.at(-1) && tech > stage))
+    ) {
+      action(
+        stage === 3 ? "compass" : "unit" + (stage + 1) + "0",
+        stage === 3 ? "Launch" : "Evolve",
+        price(60) + " " + price(50, "wood"),
+        "Advance your tribe",
+        advance,
+      );
+    }
+    return;
+  }
+  if (!sel.length) {
+    action("house3", "Camp", "C", "Select tribe camp", () => select([], camp));
+    action(unit(0), "Workers", "Select", "Select all workers", () =>
+      select(units.filter((u) => !u.kind)),
+    );
+    action(unit(1), "Tribe", "Q", "Select all units", () => select([...units]));
+    return;
+  }
+  const workers = sel.filter((u) => !u.kind),
+    guards = sel.filter((u) => u.kind === 1);
+  if (sel.some(canGather))
+    action(
       "gather",
       "Gather",
       "G",
-      () => {
-        mode = "Gather";
-        say("Choose fruit or a palm tree");
-      },
-    ],
-    [
-      "house" + (stage + planet) + "",
-      tech > stage + planet ? "Built" : houses[stage + planet],
-      tech > stage + planet ? "✓" : "40 " + picture("wood", "wood"),
-      () => {
-        if (tech <= stage + planet) {
-          mode = "Build";
-          say("Place on open ground near camp");
-        }
-      },
-    ],
-    [
-      "unit" + stage + "0",
-      "Worker",
-      "15 " + picture("food", "fruit"),
-      () => hire(0),
-    ],
-    [
-      "unit" + stage + "1",
-      "Guard",
-      "25 " + picture("food", "fruit"),
-      () => hire(1),
-    ],
-    [
-      "unit" + stage + "2",
-      heroes[stage][0],
-      "35 " + picture("food", "fruit"),
-      () => hire(2),
-    ],
-    [
-      "unit" + stage + "3",
-      heroes[stage][1],
-      "35 " + picture("food", "fruit"),
-      () => hire(3),
-    ],
-  ]) {
-    let b = document.createElement("button");
-    b.innerHTML =
-      "<i>" + picture(icon) + "</i>" + name + "<small>" + label + "</small>";
-    b.onclick = () => {
-      if (!paused) {
-        mode = "";
-        fn();
-      }
-    };
-    b.title =
-      icon === "unit" + stage + "2"
-        ? "Hero • powerful fighter"
-        : icon === "unit" + stage + "3"
-          ? "Hero • double harvest"
-          : name;
-    actions.append(b);
-  }
-  $("#evolve").innerHTML = planet
-    ? "Lyra colony"
-    : (stage === 3 ? "Launch" : "Evolve ↑") +
-      "<small>60 " +
-      picture("food", "fruit") +
-      "  50 " +
-      picture("wood", "wood") +
-      "</small>";
+      "Harvest fruit or wood",
+      target("Gather", "Choose fruit or a palm tree"),
+    );
+  if (workers.length)
+    action(
+      "house" + (stage + planet),
+      "Build",
+      tech > stage + planet ? "Built" : price(40, "wood"),
+      houses[stage + planet],
+      tech > stage + planet
+        ? null
+        : target(
+            "Build",
+            "Place the " + houses[stage + planet] + " on open ground near camp",
+          ),
+    );
+  action("compass", "Explore", "Patrol", "Scout the island perimeter", explore);
+  if (workers.length)
+    action(
+      unit(1),
+      "Arm",
+      price(workers.filter((u) => !u.down).length * 10),
+      "Turn selected workers into guards",
+      () => convert(0, 1),
+    );
+  if (guards.length && !workers.length)
+    action(unit(0), "Disarm", "Free", "Return guards to work", () =>
+      convert(1, 0),
+    );
+  if (sel.some((u) => u.kind))
+    action("training", "Attack", "Hunt", "Hunt the mammoth", () =>
+      boss.hp ? order(boss) : say("Mammoth defeated"),
+    );
+  action("stop", "Stop", "Halt", "End orders after delivering cargo", () => {
+    for (let u of sel) u.task = null;
+  });
 }
 menu();
-$("#evolve").onclick = () => {
-  if (!paused && !planet) advance();
-};
 function project(p, h = 0) {
   let v = p.clone();
   v.y = h;
@@ -529,6 +664,11 @@ function hit(e) {
     p,
     t:
       units.find((u) => near(u, 0.9, 0.95)) ||
+      structures().find(
+        (n) =>
+          near(n, n === lodge ? 1.1 : 1.55, n === lodge ? 1.27 : 1.7) ||
+          near(n, 0.5, 1.05),
+      ) ||
       (boss.hp && near(boss, 1.4, 2.4)
         ? boss
         : nodes.find((n) =>
@@ -635,30 +775,42 @@ canvas.onpointerup = (e) => {
   if (!a || paused) return;
   let { p, t } = hit(e);
   if (e.button === 2 && mode) {
-    mode = "";
+    cancelMode();
     return;
   }
-  if (mode === "Build") return build(p);
   if (
     !e.button &&
     Math.hypot(a.clientX - e.clientX, a.clientY - e.clientY) > 8 &&
     e.pointerType !== "touch"
   ) {
-    sel = units.filter((u) => {
-      let s = project(u.p, 0.9);
-      return (
-        (s.x - a.clientX) * (s.x - e.clientX) <= 0 &&
-        (s.y - a.clientY) * (s.y - e.clientY) <= 0
-      );
-    });
+    select(
+      units.filter((u) => {
+        let s = project(u.p, 0.9);
+        return (
+          (s.x - a.clientX) * (s.x - e.clientX) <= 0 &&
+          (s.y - a.clientY) * (s.y - e.clientY) <= 0
+        );
+      }),
+    );
     return;
   }
+  if (!e.button && t?.name) return select([], t);
+  if (!e.button && t?.kind !== undefined)
+    return select(e.shiftKey ? [...new Set([...sel, t])] : [t]);
+  if (building) {
+    if (mode === "Rally" || e.button === 2) {
+      if (p.length() > 23) return say("Choose a point on land");
+      building.rally = p;
+      cancelMode();
+      say("Rally point set");
+    } else select([]);
+    return;
+  }
+  if (mode === "Build") return build(p);
+  if (mode === "Gather" && (!t?.type || t === boss))
+    return say("Choose a palm or fruit bush");
   if (t?.type) return order(t);
-  if (t && !e.button) {
-    sel = e.shiftKey ? [...new Set([...sel, t])] : [t];
-    return;
-  }
-  if (mode === "Gather") return say("Choose a palm or fruit bush");
+  if (!e.button && e.pointerType !== "touch") return select([]);
   if (p.length() < 24) order({ p });
 };
 canvas.onwheel = (e) => {
@@ -702,11 +854,12 @@ onkeydown = (e) => {
   let k = e.key.toLowerCase();
   keys[k] = 1;
   if (k === "escape") {
-    mode = "";
-    notice = 0;
+    if (mode) cancelMode();
+    else select([]);
   }
-  if (k === "q") sel = [...units];
-  if (k === "g") $("#actions button").click();
+  if (k === "q") select([...units]);
+  if (k === "c") select([], camp);
+  if (k === "g") $('#actions [data-command="Gather"]')?.click();
   if (k === " ") {
     e.preventDefault();
     resetView();
@@ -726,10 +879,14 @@ function hud() {
   );
   html(
     "#selection",
-    "<small>SELECTED</small>" +
-      (sel.length === 1
-        ? ["Worker", "Guard", ...heroes[stage]][sel[0].kind]
-        : sel.length + " units"),
+    building
+      ? "<small>BUILDING</small>" + building.name
+      : !sel.length
+        ? "Select a unit"
+        : "<small>SELECTED</small>" +
+          (sel.length === 1
+            ? ["Worker", "Guard", ...heroes[stage]][sel[0].kind]
+            : sel.length + " units"),
   );
   html(
     "#quest",
@@ -749,8 +906,8 @@ function hud() {
             : stage === 1 && boss.hp
               ? "Hunt the northern mammoth"
               : stage === 3
-                ? "Launch to Lyra"
-                : "Evolve into " + ages[stage + 1]),
+                ? "Camp • Launch to Lyra"
+                : "Camp • Evolve into " + ages[stage + 1]),
   );
   if (performance.now() > notice && !paused) $("output").textContent = "";
   let marks = "";
@@ -759,6 +916,13 @@ function hud() {
     marks +=
       '<span style="left:' + x + "px;top:" + y + 'px">' + label + "</span>";
   }
+  selectionRing.visible = !!building;
+  if (building) {
+    selectionRing.position.set(building.p.x, 0.1, building.p.z);
+    selectionRing.scale.setScalar(building === lodge ? 1.55 : 2.04);
+    if (building.rally) mark({ p: building.rally }, 0.15, "Rally");
+  }
+  if (hover?.name) mark(hover, hover === lodge ? 3 : 4, hover.name);
   if (boss.hp) mark(boss, 3.6, "Mammoth • " + Math.ceil(boss.hp) + " HP");
   if (hover?.type && hover !== boss)
     mark(

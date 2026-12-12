@@ -323,3 +323,32 @@ img {
     zoom: 0.7;
   }
 }
+footer {
+  justify-content: center;
+  gap: 14px;
+  right: min(14vw, 190px);
+}
+#actions button.active {
+  background: #317359;
+  box-shadow: 0 0 0 3px #ffe08f;
+}
+#actions button:disabled {
+  filter: grayscale(0.7);
+  opacity: 0.8;
+  cursor: default;
+  transform: none;
+}
+#actions button[data-command="Evolve"],
+#actions button[data-command="Launch"] {
+  background: linear-gradient(#59a74b, #236648);
+}
+@media (max-width: 1100px) {
+  footer {
+    right: 10px;
+  }
+}
+@media (max-width: 670px) {
+  #actions button {
+    width: 75px;
+  }
+}
