@@ -1,4 +1,4 @@
-import"./renderer-BiyM_rMZ.js";import{ac as Ke,ap as Xe,aa as qe,an as Oe,a8 as A,aX as I,a9 as P,b as H,H as W,af as L,cz as Ye,C as he,M as ze,ai as $e,aq as Je,ar as et,T as Ie,cA as tt,A as ke,Z as Ve,t as it,u as st,aT as at,g as G,az as rt,bc as ot,aj as lt,I as je,cw as nt,aW as ht,cp as ut,ao as ct,d as ft,as as mt,b$ as pt,b_ as dt,bZ as gt,bY as vt,bX as Mt,bW as xt,bV as Tt}from"./geometry-CHiisoNi.js";const Z={name:"CopyShader",uniforms:{tDiffuse:{value:null},opacity:{value:1}},vertexShader:`
+import"./renderer-CykSwFsJ.js";import{ac as Ke,ap as Xe,aa as qe,an as Oe,a8 as A,aX as I,a9 as P,b as H,H as W,af as L,cz as Ye,C as he,M as ze,ai as $e,aq as Je,ar as et,T as Ie,cA as tt,A as ke,Z as Ve,t as it,u as st,aT as at,g as G,az as rt,bc as ot,aj as lt,I as je,cr as nt,aW as ht,cv as ut,ao as ct,d as ft,as as mt,b$ as pt,b_ as dt,bZ as gt,bY as vt,bX as Mt,bW as xt,bV as Tt}from"./geometry-BNR7Uheh.js";const Z={name:"CopyShader",uniforms:{tDiffuse:{value:null},opacity:{value:1}},vertexShader:`
 
 		varying vec2 vUv;
 
