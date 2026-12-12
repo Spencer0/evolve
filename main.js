@@ -1,0 +1,746 @@
+import "./style.css";
+import * as T from "three";
+import {
+  scene,
+  V,
+  group,
+  part,
+  bake,
+  plant,
+  hut,
+  character,
+  mammoth,
+  island,
+  tau,
+  rand,
+} from "./art";
+const $ = (s) => document.querySelector(s),
+  renderer = new T.WebGLRenderer({ antialias: true }),
+  canvas = renderer.domElement;
+canvas.id = "world";
+document.body.append(canvas);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+const cam = new T.OrthographicCamera(-15, 15, 10, -10, 0.1, 150),
+  center = new V(),
+  sun = new T.DirectionalLight(0xffedcc, 2.35);
+sun.position.set(-15, 26, 12);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, {
+  left: -32,
+  right: 32,
+  top: 32,
+  bottom: -32,
+  far: 90,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.024;
+scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffdba2, 1.68));
+let zoom = 20,
+  stage = 0,
+  planet = 0,
+  food = 30,
+  wood = 20,
+  tech = 0,
+  time = 0,
+  mode = "",
+  paused = false,
+  notice = 0,
+  won = false;
+let units = [],
+  sel = [],
+  nodes = [],
+  sites = [],
+  terrain,
+  boss,
+  fire,
+  flames = [],
+  hover,
+  drag;
+const ages = ["Monkey Tribe", "Great Apes", "Humans", "Starborn"],
+  houses = ["Workshop", "Forge", "Observatory", "Starport", "Beacon"],
+  heroes = [
+    ["Moko", "Pip"],
+    ["Bruno", "Ivy"],
+    ["Terra", "Sol"],
+    ["Nova", "Orin"],
+  ],
+  keys = {},
+  map = $("#map"),
+  ctx = map.getContext("2d");
+const point = (x, z) => new V(x, 0, z),
+  dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function camera() {
+  let h = Math.max(zoom, (zoom * 0.98 * innerHeight) / innerWidth),
+    w = (h * innerWidth) / innerHeight;
+  Object.assign(cam, {
+    left: -w / 2,
+    right: w / 2,
+    top: h / 2,
+    bottom: -h / 2,
+  });
+  cam.position.copy(center).add(new V(0, 34, 29));
+  cam.lookAt(center);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+}
+onresize = () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera();
+};
+onresize();
+function ring(parent, r, color) {
+  let m = new T.Mesh(
+    new T.RingGeometry(r - 0.075, r, 40),
+    new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
+  );
+  parent.add(m);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.096;
+  return m;
+}
+const cursor = ring(scene, 1, 0xffed65);
+function spawn(kind, x = rand() * 3 - 1.5, z = 3) {
+  let g = group(scene, x, 0, z),
+    u = {
+      kind,
+      g,
+      p: g.position,
+      hp: 100,
+      ring: ring(g, 0.85, 0xffff8a),
+      wait: 0,
+    };
+  dress(u);
+  units.push(u);
+  return u;
+}
+function dress(u) {
+  u.body?.removeFromParent();
+  Object.assign(u, character(u.g, stage, u.kind));
+}
+function world() {
+  terrain?.removeFromParent();
+  fire?.removeFromParent();
+  boss?.g.removeFromParent();
+  sites.forEach((s) => s.g.removeFromParent());
+  nodes = [];
+  sites = [];
+  flames = [];
+  let land = island(planet);
+  function node(x, z, type, s = 1) {
+    let g = group(land, x, 0, z);
+    plant(g, type, s);
+    nodes.push({ p: point(x, z), type, s });
+  }
+  for (let [x, z] of [
+    [-7, -2],
+    [-9, -4],
+    [-6, -5],
+    [7, 4],
+    [9, 3],
+    [-10, 5],
+    [11, -4],
+  ])
+    node(x, z, "wood", 1.08 + rand() * 0.34);
+  for (let [x, z] of [
+    [6, -2],
+    [8, -1],
+    [6.7, -4],
+    [-6, 4],
+    [-8, 3],
+  ])
+    node(x, z, "food");
+  for (let i = 0; i < 84; i++) {
+    let a = i * 2.4,
+      r = 12 + rand() * 10,
+      x = r * Math.sin(a),
+      z = r * Math.cos(a);
+    if (dist(point(x, z), point(0, -16)) < 4) continue;
+    node(x, z, i % 6 ? "wood" : "food", 0.8 + rand() * 0.66);
+  }
+  for (let i = 0; i < 65; i++) {
+    let a = rand() * tau,
+      r = 14 + rand() * 10;
+    part(land, 0x879394, r * Math.sin(a), 0, r * Math.cos(a), 1, rand() * 2, 1);
+  }
+  hut(group(land, -1.6, 0, -1.8), 0);
+  let tent = group(land, 1.5, 0, -2.3);
+  tent.scale.setScalar(0.74);
+  hut(tent, 1);
+  for (let j = 0; j < 10; j++)
+    part(
+      land,
+      0x766760,
+      0.82 * Math.sin((j * tau) / 10),
+      0.17,
+      0.82 * Math.cos((j * tau) / 10) + 0.6,
+      0.25,
+      0.23,
+      0.27,
+    );
+  terrain = bake(land);
+  fire = group(scene, 0, 0, 0.6);
+  for (let j = 0; j < 6; j++)
+    flames.push(
+      part(
+        fire,
+        j % 2 ? 0xff5b0a : 0xffcc23,
+        0.29 * Math.sin(j),
+        0.61,
+        0.29 * Math.cos(j),
+        0.32,
+        0.63,
+        0.32,
+        4,
+      ),
+    );
+  fire.add(new T.PointLight(0xff8400, 5, 3));
+  let g = group(scene, 0, 0, -16);
+  mammoth(g);
+  boss = {
+    g,
+    p: g.position,
+    hp: planet ? 600 : 320,
+    max: planet ? 600 : 320,
+    type: "boss",
+  };
+  center.set(0, 0, 0);
+  camera();
+}
+world();
+sel = [
+  spawn(0, -2.6, 1.3),
+  spawn(0, -1, 2.8),
+  spawn(0, 1.2, 2.7),
+  spawn(0, 2.7, 0.9),
+];
+function say(msg) {
+  $("output").textContent = msg;
+  notice = performance.now() + 2800;
+}
+function order(t) {
+  if (!sel.length) {
+    say("Select a unit first • Q selects all");
+    return;
+  }
+  sel.forEach((u, i) => {
+    if (u.down) return;
+    let angle = (i * tau) / sel.length,
+      r = sel.length === 1 ? 0 : Math.sqrt(sel.length) * 0.56;
+    u.offset = point(Math.sin(angle), Math.cos(angle)).multiplyScalar(
+      Math.max(t === boss ? 2.4 : 1.55, sel.length * 0.19),
+    );
+    u.task = t.type
+      ? t
+      : {
+          p: t.p
+            .clone()
+            .add(point(r * Math.sin(angle), r * Math.cos(angle)))
+            .clampLength(0, 23),
+        };
+    u.wait = 0;
+  });
+  mode = "";
+}
+function step(u, dt) {
+  let t = u.task;
+  if (u.down) {
+    u.hp += dt * 12;
+    if (u.hp >= 100) {
+      u.down = false;
+      u.hp = 100;
+      u.g.rotation.z = 0;
+    }
+    return;
+  }
+  if (u.p.length() < 5) u.hp = Math.min(100, u.hp + dt * 6);
+  if (t === boss && !boss.hp) t = u.task = null;
+  let target = u.load ? new V() : t?.type ? t.p.clone().add(u.offset) : t?.p;
+  let walking = false,
+    working = false;
+  if (target) {
+    if (t?.type && !u.load && dist(target, u.p) < 0.46)
+      u.g.rotation.y = Math.atan2(-u.offset.x, -u.offset.z);
+    let d = dist(u.p, target),
+      stop = u.load ? 2.2 : t?.type ? 0.45 : 0.08;
+    if (d > stop) {
+      walking = true;
+      let dir = target.clone().sub(u.p).normalize();
+      u.g.rotation.y = Math.atan2(dir.x, dir.z);
+      u.p.addScaledVector(
+        dir,
+        Math.min(d - stop + 0.01, dt * (3.1 + stage * 0.42)),
+      );
+    } else if (u.load) {
+      if (u.load === "wood") wood += u.amount;
+      else food += u.amount;
+      let tag = document.createElement("span"),
+        pos = project(u.p, 2);
+      tag.className = "gain";
+      tag.style.left = pos.x + "px";
+      tag.style.top = pos.y + "px";
+      tag.textContent = "+" + u.amount + (u.load === "wood" ? " 🪵" : " 🍎");
+      $("#gains").append(tag);
+      setTimeout(() => tag.remove(), 1000);
+      u.load = null;
+      u.cargo.removeFromParent();
+    } else if (t === boss) {
+      working = true;
+      boss.hp = Math.max(
+        0,
+        boss.hp - dt * [3, 17, 32, 20][u.kind] * (stage + 1),
+      );
+      u.hp -= dt * [22, 10, 7, 8][u.kind];
+      if (u.hp <= 0) {
+        u.down = true;
+        u.g.rotation.z = 1.5;
+        u.task = null;
+        u.p.copy(point(rand() * 4 - 2, 3));
+      }
+      if (!boss.hp) {
+        boss.g.visible = false;
+        food += 50;
+        say("Mammoth defeated  •  +50 fruit");
+      }
+    } else if (t.type) {
+      working = true;
+      u.wait += dt;
+      if (u.wait > 1.55) {
+        u.wait = 0;
+        u.load = t.type;
+        u.amount = (u.kind === 3 ? 14 : 6) + stage * 2;
+        u.cargo = part(
+          u.g,
+          t.type === "food" ? 0xff4115 : 0x99512c,
+          0,
+          1,
+          -0.55,
+          0.34,
+          0.42,
+          0.34,
+        );
+      }
+    } else u.task = null;
+  }
+  u.body.position.y =
+    0.07 +
+    (walking ? 0.22 : 0.045) *
+      Math.abs(Math.sin(time * (walking ? 11 : 3) + u.g.id));
+  u.body.rotation.x = working
+    ? 0.32 + 0.38 * Math.sin(time * 10)
+    : walking
+      ? 0.16
+      : 0;
+  u.legs.forEach(
+    (l, i) =>
+      (l.rotation.x = walking ? Math.sin(time * 14 + i * Math.PI) * 0.8 : 0),
+  );
+}
+function cost(f, w) {
+  if (food < f || wood < w) {
+    say("Need " + f + " fruit and " + w + " wood");
+    return false;
+  }
+  food -= f;
+  wood -= w;
+  return true;
+}
+function hire(k) {
+  if (k && tech <= stage)
+    return say("Build the " + houses[stage + planet] + " first");
+  if (k >= 2 && units.some((u) => u.kind === k))
+    return say("Already recruited");
+  if (units.length >= 20) return say("Tribe is full");
+  if (cost([15, 25, 35, 35][k], 0)) {
+    let u = spawn(k);
+    sel = [u];
+    order({ p: point(rand() * 5 - 2.5, 4) });
+  }
+}
+function build(p) {
+  if (planet && boss.hp) return say("Defeat the guardian first");
+  if (
+    p.length() < 4.7 ||
+    p.length() > 11 ||
+    [...nodes, ...sites].some((n) => dist(n.p, p) < 2.65)
+  )
+    return say("Choose open ground 5–11 steps from camp");
+  if (!cost(0, 40)) return;
+  let g = group(scene, p.x, 0, p.z);
+  hut(g, stage + 1);
+  sites.push({ g, p });
+  g.scale.setScalar(0.01);
+  tech++;
+  mode = "";
+  menu();
+  if (planet) {
+    won = true;
+    say("Beacon online • Two worlds united!");
+  }
+}
+function advance() {
+  if (won) return say("Both colonies are thriving");
+  if (tech <= stage)
+    return say("Build the " + houses[stage + planet] + " first");
+  if ((stage === 1 || planet) && boss.hp) {
+    center.copy(boss.p);
+    camera();
+    return say("Defeat the mammoth first");
+  }
+  if (!cost(60, 50)) return;
+  if (stage === 3) {
+    planet = 1;
+    world();
+    units.forEach((u, i) => {
+      u.task = null;
+      u.p.copy(point(Math.sin(i) * 3, Math.cos(i) * 3));
+    });
+    say("Welcome to Lyra • Defeat its guardian and build a beacon");
+  } else {
+    stage++;
+    units.forEach((u) => {
+      if (u.kind >= 2) u.kind = 1;
+      dress(u);
+    });
+    say("Welcome to the age of " + ages[stage]);
+  }
+  menu();
+}
+function menu() {
+  $("#era").innerHTML =
+    "<i>" +
+    ["🐵", "🦍", "🧑", "👽"][stage] +
+    "</i><small>" +
+    (planet ? "LYRA" : "EARTH") +
+    "  •  AGE 0" +
+    (stage + 1) +
+    "</small>" +
+    ages[stage];
+  let actions = $("#actions");
+  actions.replaceChildren();
+  for (let [icon, name, label, fn] of [
+    [
+      "🌿",
+      "Gather",
+      "G",
+      () => {
+        mode = "Gather";
+        say("Choose fruit or a palm tree");
+      },
+    ],
+    [
+      "🛖",
+      tech > stage + planet ? "Built" : houses[stage + planet],
+      tech > stage + planet ? "✓" : "40 🪵",
+      () => {
+        if (tech <= stage + planet) {
+          mode = "Build";
+          say("Place on open ground near camp");
+        }
+      },
+    ],
+    ["🐾", "Worker", "15 🍎", () => hire(0)],
+    ["🛡️", "Guard", "25 🍎", () => hire(1)],
+    ["👑", heroes[stage][0], "35 🍎", () => hire(2)],
+    ["💎", heroes[stage][1], "35 🍎", () => hire(3)],
+  ]) {
+    let b = document.createElement("button");
+    b.innerHTML = "<i>" + icon + "</i>" + name + "<small>" + label + "</small>";
+    b.onclick = () => {
+      if (!paused) {
+        mode = "";
+        fn();
+      }
+    };
+    b.title =
+      icon === "👑"
+        ? "Hero • powerful fighter"
+        : icon === "💎"
+          ? "Hero • double harvest"
+          : name;
+    actions.append(b);
+  }
+  $("#evolve").innerHTML = planet
+    ? "Lyra colony"
+    : (stage === 3 ? "Launch 🚀" : "Evolve ↑") + "<small>60 🍎  50 🪵</small>";
+}
+menu();
+$("#evolve").onclick = () => {
+  if (!paused && !planet) advance();
+};
+function project(p, h = 0) {
+  let v = p.clone();
+  v.y = h;
+  v.project(cam);
+  return { x: ((1 + v.x) * innerWidth) / 2, y: ((1 - v.y) * innerHeight) / 2 };
+}
+function hit(e) {
+  let ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2(
+      (e.clientX * 2) / innerWidth - 1,
+      1 - (e.clientY * 2) / innerHeight,
+    ),
+    cam,
+  );
+  let p = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), new V()),
+    px = innerWidth / (cam.right * 2);
+  function near(n, h, r) {
+    let a = project(n.p, h);
+    return Math.hypot(a.x - e.clientX, a.y - e.clientY) < r * px;
+  }
+  return {
+    p,
+    t:
+      units.find((u) => near(u, 0.9, 0.95)) ||
+      (boss.hp && near(boss, 1.4, 2.4)
+        ? boss
+        : nodes.find((n) =>
+            near(n, n.type === "wood" ? 1.8 * n.s : 0.6, 1.65 * n.s),
+          )),
+  };
+}
+canvas.oncontextmenu = (e) => e.preventDefault();
+canvas.onpointerdown = (e) => {
+  if (!paused) {
+    canvas.setPointerCapture(e.pointerId);
+    drag = e;
+  }
+};
+canvas.onpointermove = (e) => {
+  let { p, t } = hit(e);
+  hover = t;
+  cursor.visible = mode === "Build" || !!t;
+  cursor.position.x = (mode === "Build" ? p : t?.p || p).x;
+  cursor.position.z = (mode === "Build" ? p : t?.p || p).z;
+  cursor.scale.setScalar(
+    mode === "Build" ? 1.7 : t === boss ? 2 : t?.type ? 1.25 : 0.8,
+  );
+  canvas.style.cursor = t || mode ? "pointer" : "default";
+  if (drag && !drag.button)
+    Object.assign($("#box").style, {
+      display: "block",
+      left: Math.min(e.clientX, drag.clientX) + "px",
+      top: Math.min(e.clientY, drag.clientY) + "px",
+      width: Math.abs(e.clientX - drag.clientX) + "px",
+      height: Math.abs(e.clientY - drag.clientY) + "px",
+    });
+};
+cursor.visible = false;
+canvas.onpointerleave = () => {
+  hover = null;
+  cursor.visible = false;
+};
+canvas.onpointerup = (e) => {
+  let a = drag;
+  drag = null;
+  $("#box").style.display = "none";
+  if (!a || paused) return;
+  let { p, t } = hit(e);
+  if (e.button === 2 && mode) {
+    mode = "";
+    return;
+  }
+  if (mode === "Build") return build(p);
+  if (
+    !e.button &&
+    Math.hypot(a.clientX - e.clientX, a.clientY - e.clientY) > 8 &&
+    e.pointerType !== "touch"
+  ) {
+    sel = units.filter((u) => {
+      let s = project(u.p, 0.9);
+      return (
+        (s.x - a.clientX) * (s.x - e.clientX) <= 0 &&
+        (s.y - a.clientY) * (s.y - e.clientY) <= 0
+      );
+    });
+    return;
+  }
+  if (t?.type) return order(t);
+  if (t && !e.button) {
+    sel = e.shiftKey ? [...new Set([...sel, t])] : [t];
+    return;
+  }
+  if (mode === "Gather") return say("Choose a palm or fruit bush");
+  if (p.length() < 24) order({ p });
+};
+canvas.onwheel = (e) => {
+  zoom = T.MathUtils.clamp(zoom + Math.sign(e.deltaY) * 2, 12, 56);
+  camera();
+};
+map.onclick = (e) => {
+  let r = map.getBoundingClientRect();
+  center
+    .copy(
+      point(
+        ((e.clientX - r.left) / r.width) * 50 - 25,
+        ((e.clientY - r.top) / r.height) * 50 - 25,
+      ),
+    )
+    .clampLength(0, 23);
+  camera();
+};
+function pause() {
+  paused = !paused;
+  $("#pause").textContent = paused ? "▶" : "Ⅱ";
+  if (paused) say("Paused");
+  else notice = 0;
+}
+$("#pause").onclick = pause;
+$("dialog button").onclick = () => $("dialog").close();
+$("#help").onclick = () => {
+  if (!paused) pause();
+  $("dialog").showModal();
+};
+$("dialog").onclose = () => {
+  if (paused) pause();
+};
+onkeydown = (e) => {
+  let k = e.key.toLowerCase();
+  keys[k] = 1;
+  if (k === "escape") {
+    mode = "";
+    notice = 0;
+  }
+  if (k === "q") sel = [...units];
+  if (k === "g") $("#actions button").click();
+  if (k === " ") {
+    e.preventDefault();
+    center.set(0, 0, 0);
+    camera();
+  }
+  if (k === "p") pause();
+};
+onkeyup = (e) => (keys[e.key.toLowerCase()] = 0);
+onblur = () => Object.keys(keys).forEach((k) => (keys[k] = 0));
+function html(s, v) {
+  let e = $(s);
+  if (e.innerHTML !== v) e.innerHTML = v;
+}
+function hud() {
+  html(
+    "#stock",
+    "<b>🍎 " +
+      food +
+      "</b><b>🪵 " +
+      wood +
+      "</b><b>🐾 " +
+      units.length +
+      "/20</b>",
+  );
+  html(
+    "#selection",
+    "<small>SELECTED</small>" +
+      (sel.length === 1
+        ? ["Worker", "Guard", ...heroes[stage]][sel[0].kind]
+        : sel.length + " units"),
+  );
+  html(
+    "#quest",
+    "<small>◆ &nbsp; " +
+      (won ? "VICTORY" : "NEXT GOAL") +
+      "</small>" +
+      (won
+        ? "Two worlds united"
+        : planet && boss.hp
+          ? "Defeat the guardian to the north"
+          : tech <= stage + planet
+            ? "Build a " +
+              houses[stage + planet] +
+              " • " +
+              Math.min(wood, 40) +
+              "/40 wood"
+            : stage === 1 && boss.hp
+              ? "Hunt the northern mammoth"
+              : stage === 3
+                ? "Launch to Lyra"
+                : "Evolve into " + ages[stage + 1]),
+  );
+  if (performance.now() > notice && !paused) $("output").textContent = "";
+  let marks = "";
+  function mark(n, h, label) {
+    let { x, y } = project(n.p, h);
+    marks +=
+      '<span style="left:' + x + "px;top:" + y + 'px">' + label + "</span>";
+  }
+  if (boss.hp) mark(boss, 3.6, "Mammoth • " + Math.ceil(boss.hp) + " HP");
+  if (hover?.type && hover !== boss)
+    mark(
+      hover,
+      hover.type === "wood" ? 3.6 : 1.6,
+      hover.type === "wood" ? "🪵 Gather wood" : "🍎 Gather fruit",
+    );
+  units.forEach((u) => {
+    u.ring.visible = sel.includes(u);
+    if (u.hp < 99) mark(u, 2.3, u.down ? "Resting" : "♥ " + Math.ceil(u.hp));
+  });
+  $("#marks").innerHTML = marks;
+  ctx.fillStyle = planet ? "#4e377a" : "#167d8d";
+  ctx.fillRect(0, 0, 180, 180);
+  function dot(p, c, r) {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(90 + p.x * 3.5, 90 + p.z * 3.5, r, 0, tau);
+    ctx.fill();
+  }
+  dot(new V(), "#edcd82", 85);
+  dot(new V(), planet ? "#b988c8" : "#96bb59", 80);
+  nodes.forEach((n) => dot(n.p, n.type === "wood" ? "#36774a" : "#fc9930", 3));
+  if (boss.hp) dot(boss.p, "#c62826", 5);
+  dot(new V(), "#72492a", 6);
+  units.forEach((u) => dot(u.p, "white", 2.5));
+  ctx.strokeStyle = "white";
+  ctx.strokeRect(
+    90 + (center.x - cam.right) * 3.5,
+    90 + (center.z - cam.top * 1.31) * 3.5,
+    cam.right * 7,
+    cam.top * 9.17,
+  );
+}
+let last = performance.now();
+function frame(now) {
+  let dt = Math.min(0.25, (now - last) / 1000);
+  last = now;
+  let held = (a, b) => +(!!keys[a] || !!keys[b]);
+  center
+    .addScaledVector(
+      point(
+        held("d", "arrowright") - held("a", "arrowleft"),
+        held("s", "arrowdown") - held("w", "arrowup"),
+      ),
+      dt * 15,
+    )
+    .clampLength(0, 23);
+  camera();
+  if (!paused) {
+    time += dt;
+    for (let u of units)
+      for (let v of units) {
+        if (u === v) continue;
+        let gap = dist(u.p, v.p);
+        if (u.task?.type && !u.load) continue;
+        if (gap < 1.15 && gap > 0.001)
+          u.p.addScaledVector(
+            u.p.clone().sub(v.p),
+            (Math.min(dt * 2, 0.15) * (1.15 - gap)) / gap,
+          );
+      }
+    units.forEach((u) => step(u, dt));
+    sites.forEach((s) =>
+      s.g.scale.setScalar(Math.min(1, s.g.scale.x + dt * 1.2)),
+    );
+    flames.forEach((m, i) => {
+      m.scale.y = 0.62 + 0.25 * Math.sin(time * 11 + i * 4);
+      m.rotation.z = 0.22 * Math.cos(time * 9 + i);
+    });
+    boss.g.rotation.y = 0.27 * Math.sin(time);
+    boss.g.scale.y = 1 + 0.04 * Math.sin(time * 4);
+  }
+  hud();
+  renderer.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

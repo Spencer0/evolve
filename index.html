@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Evolve • Wild Origins</title>
+  </head>
+  <body>
+    <header>
+      <div class="panel" id="era"></div>
+      <div class="panel" id="stock"></div>
+      <div><button id="help">?</button> <button id="pause">Ⅱ</button></div>
+    </header>
+    <div id="quest"></div>
+    <div id="gains"></div>
+    <div id="marks"></div>
+    <div id="box"></div>
+    <output></output>
+    <canvas width="180" height="180" id="map"></canvas>
+    <footer>
+      <div id="selection"></div>
+      <div id="actions"></div>
+      <button id="evolve"></button>
+    </footer>
+    <dialog>
+      <h1>Wild Origins</h1>
+      Click a tribe member or drag a box to select a group. Shift adds to your
+      selection. Press Q to select everyone.
+      <p>
+        Right-click to move, harvest palms or fruit, or fight. You can also
+        click a resource or beast directly. Workers bring supplies back
+        automatically.
+      </p>
+      <p>
+        Build on clear grass near camp. Recruit heroes for combat. Injured units
+        recover at camp.
+      </p>
+      Pan with WASD, arrow keys or the map. Scroll to zoom. Space centers camp.
+      Esc cancels.
+      <p><button>Return to tribe</button></p>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
