@@ -12,7 +12,14 @@ Lead four monkeys from Sunleaf Cay through five chapters on Earth and Lyra. Each
 4. Build a Research hall in Industry. Queue Insight or choose Maintain to keep a target quantity in stock. Assign up to three workers per building. Field orders take them off shift.
 5. Serve meals in Industry and equip units in Gear after building a Rune forge. Unequip an item to return it to stores for an upgrade.
 
-Secure five ports, master two skill paths, then research the chapter's final skill. Advance at camp. Regional supplies, insight and skills reset at each age. Production buildings, finished goods, trade contracts, heroes and permanent legacies carry over.
+## Evolution
+
+- Buy Baskets at camp or Training at the lodge. In later ages, choose a permanent legacy in Skills. Upgrade the Research hall each age in Industry.
+- Learn the second Navigation skill and master any path by learning its third skill to reach port four. Master another path to reach port five.
+- After securing four main ports, start the chapter project in Skills. Up to three hall workers can research while you sail. The project pauses other hall orders and keeps its progress when unstaffed.
+- Finish research and secure all five main ports to unlock Evolve or Launch at camp. On Lyra, meeting both goals unites the colonies.
+
+Regional supplies, insight and skills reset at each age. Production buildings, finished goods, trade contracts, heroes and permanent legacies carry over.
 
 ## Expeditions
 

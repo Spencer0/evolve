@@ -71,6 +71,20 @@ async function checkColony(b, url) {
  window.construct=(x,z)=>{build(point(x,z));pass(30);console.log(JSON.stringify(sites.map(t=>[t.name,t.progress])))}
  window.state=()=>({gear:units[0].gear,buffs:prod().buffs,mills:prod().mills,inv:inv(),tech,mode,sel:sel.length,sites:sites.map(t=>t.name),pos:units.map(u=>u.shift)})
  window.start=()=>{food=900;wood=900;run.stores=[140,140,0];construct(0,6)}
+ window.chapterSetup=()=>{
+   food=wood=900;run.stores=[150,150,150];run.done=[0,1,2,5]
+   run.learned=[0,1,3,4,6,7]
+   const locked=!!travelLock(3)
+   run.learned.push(2)
+   const one=!travelLock(3)&&!!travelLock(4)
+   run.learned.push(5)
+   const two=!travelLock(4)
+   run.done.push(3)
+   select([],camp)
+   return [locked,one,two]
+ }
+ window.project=()=>({work:run.researchWork, learned:learned(9), ready:canAdvance()})
+ window.lastPort=()=>{run.done.push(4);select([],camp)}
  window.store=saveGame
  hud()
  `,
@@ -129,6 +143,54 @@ async function checkColony(b, url) {
   assert.equal((await p.evaluate(() => state())).inv.fang, 1);
   console.log(
     "Progressive menus, save, stock targets, meals and equipment passed",
+  );
+  await click("#closeAtlas");
+  assert.deepEqual(await p.evaluate(() => chapterSetup()), [true, true, true]);
+  const evolve = p.locator('[data-command="Evolve"]');
+  const final = p.locator('[data-node="9"]');
+  assert.equal(await evolve.count(), 0);
+  await click('[data-command="Progress"]');
+  assert(await final.isDisabled());
+  await click("#hallShortcut");
+  await click("#millRank");
+  await click("#atlas [data-page=Skills]");
+  assert(await final.isDisabled(), "Missing tribe upgrade");
+  await click("#closeAtlas");
+  await click('[data-command="Baskets"]');
+  await click('[data-command="Progress"]');
+  await click('[data-node="9"]');
+  await p.evaluate(() => pass(12));
+  const partial = await p.evaluate(() => project());
+  assert(partial.work > 0 && !partial.learned);
+  await click("#navigation [data-page=Skills]");
+  await click("#staffProject");
+  await click("#less");
+  await click("#closeAtlas");
+  await p.evaluate(() => {
+    pass(30);
+    store();
+  });
+  await p.reload();
+  await click("#begin");
+  assert.deepEqual(
+    await p.evaluate(() => project()),
+    partial,
+    "Unstaffed progress and save",
+  );
+  await click("#navigation [data-page=Skills]");
+  await click("#staffProject");
+  await click("#more");
+  await click("#closeAtlas");
+  await p.evaluate(() => pass(95));
+  assert.deepEqual(
+    await p.evaluate(() => project()),
+    { work: null, learned: true, ready: false },
+    "Optional port cannot replace a main port",
+  );
+  await p.evaluate(() => lastPort());
+  assert(await evolve.isVisible());
+  console.log(
+    "Mastery gates, hall and tribe upgrades, project staffing, save and evolution passed",
   );
   await p.close();
 }

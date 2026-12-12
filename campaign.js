@@ -394,8 +394,8 @@ export function skills(a) {
       effect:
         i === 9
           ? a === 4
-            ? "Unite the colonies."
-            : "Unlock the next chapter."
+            ? "Unite the colonies after securing all five ports."
+            : "Advance at camp after securing all five ports."
           : i === 8
             ? powers[a][1]
             : variations[a][i],
@@ -403,13 +403,8 @@ export function skills(a) {
     };
   });
 }
-export function available(i, learned, completed) {
-  if (i === 9)
-    return (
-      completed === 5 &&
-      [2, 5, 8].filter((n) => learned.includes(n)).length >= 2
-    );
-  return prerequisites[i].every((k) => learned.includes(k));
+export function masteries(learned) {
+  return prerequisites[9].filter((i) => learned.includes(i)).length;
 }
 export const instructions = {
   wild: "Use Explore to reveal the coast. Move within three steps of each glowing marker. Bring a guard for the red one.",

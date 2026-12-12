@@ -56,6 +56,8 @@ export function readSave(raw) {
       !Number.isInteger(r.age) ||
       !Number.isInteger(r.port) ||
       !chapters[r.age]?.places[r.port] ||
+      (r.researchWork != null &&
+        (!Number.isFinite(r.researchWork) || r.researchWork < 0)) ||
       !Array.isArray(r.done) ||
       !Array.isArray(r.learned) ||
       !Array.isArray(r.log) ||
@@ -276,7 +278,7 @@ export function menus(api) {
  <div class="row"><button class="primary back">Return to field</button><button id="keys">Controls</button><button id="options">Settings</button></div>
  <details><summary>Building and production</summary><p>Select workers and click trees. Place a Workshop on clear ground. In Industry, assign workers and queue batches. Maintain sets a stock target. Move a worker away to release them.</p></details>
  <details><summary>Expeditions</summary><p>Click an order in the Journal to locate it. Select workers, then click its marker. Protect the crew with guards and menders. Red circles warn of incoming damage. If the party falls or camp is destroyed, retry the expedition.</p></details>
- <details><summary>Evolution</summary><p>Master two paths and clear five ports. Research the final skill, then advance at camp. Regional supplies and insight reset. Heroes and trade posts persist.</p></details>`,
+ <details><summary>Evolution</summary><p>Buy Baskets or Training in the first age. Choose a legacy in later ages. Upgrade the Research hall each age. Master two paths by learning their third skills. After four main ports, start the chapter project in Skills and keep workers at the hall. Finish the project and secure all five ports to advance at camp. Regional supplies and insight reset. Heroes and trade posts persist.</p></details>`,
       close,
     );
     $("#keys").onclick = () => controls(guide);

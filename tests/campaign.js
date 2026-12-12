@@ -78,7 +78,14 @@ function learn(i) {
   }
   supply(n.fee);
   research(i);
-  check(learned(i), "Research " + n.name);
+  if (i === 9) {
+    check(!learned(9) && run.researchWork === 0, "Research must take time");
+    const balance = bags().join();
+    research(9);
+    check(bags().join() === balance, "Duplicate charge");
+    tickFor(10);
+    check(run.researchWork > 0 && !learned(9), "Research must progress");
+  } else check(learned(i), "Research " + n.name);
 }
 function organize() {
   const team = workers().filter((u) => u.shift == null);
@@ -129,6 +136,22 @@ function develop() {
     build(point(0, -6), false, 1);
     until(() => hasMill(1), "research hall");
   }
+  if (era()) {
+    openPanel("Skills");
+    document
+      .querySelector('[data-age="' + (era() - 1) + '"][data-choice="2"]')
+      .click();
+    atlas.close();
+  } else {
+    supply([0, 25, 0, 0, 0]);
+    select([], camp);
+    document.querySelector('[data-command="Baskets"]').click();
+  }
+  supply([0, 55 + era() * 25, 0, 0, 0]);
+  showHall();
+  document.querySelector("#millRank").click();
+  atlas.close();
+  check(hallRank() === era() + 1, "Upgrade Research hall");
   organize();
   learn(6);
 }
@@ -181,6 +204,10 @@ for (let epoch = 0; epoch < 5; epoch++) {
   runMission();
   for (let i = 1; i <= 4; i++) {
     if (i === 3) learn(7);
+    if (i === 4) {
+      learn(9);
+      check(!canAdvance(), "Last port still required");
+    }
     check(!travelLock(i), "travel " + travelLock(i));
     travel(i);
     organize();
@@ -197,7 +224,8 @@ for (let epoch = 0; epoch < 5; epoch++) {
     console.log("Cleared", place()[0], Math.round(run.elapsed));
   }
   check(run.done.length === 5, "all landings");
-  learn(9);
+  until(() => learned(9), "Complete chapter project");
+  check(canAdvance(), "All evolution requirements met");
   if (!planet) {
     supply([...evolveCost(), 0, 0, 0]);
     advance();

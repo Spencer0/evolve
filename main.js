@@ -27,7 +27,7 @@ import {
   chapters,
   createCampaign,
   skills,
-  available,
+  masteries,
   powers,
   jobFee,
   colors,
@@ -365,7 +365,14 @@ function millSign(g, i) {
     }
   }
 }
+function millActive(i) {
+  return (
+    prod().mills[i].active != null ||
+    (i === 1 && run.researchWork != null && assigned(i).length > 0)
+  );
+}
 function millStatus(i) {
+  if (i === 1 && run.researchWork != null) return projectStatus();
   const mill = prod().mills[i];
   if (!assigned(i).length) return "Needs a worker";
   if (mill.active != null)
@@ -390,6 +397,14 @@ function serve(k) {
   prod().buffs[k] = meals[k];
   sound("win");
 }
+function productionRate(mill, workers) {
+  return (
+    (1 + 0.25 * (mill.rank || 0)) *
+    (era() === 2 && learned(6) ? 2 : 1) *
+    (legacy(2, 0) ? 1.25 : 1) *
+    (1 + (workers - 1) * 0.65)
+  );
+}
 function manufacture(dt) {
   if (prod().autoServe) for (let k of Object.keys(meals)) serve(k);
   for (const k in prod().buffs)
@@ -401,6 +416,25 @@ function manufacture(dt) {
       (u) => !u.down && !u.load && dist(u.p, site.p) < 3,
     );
     if (!crew.length) return;
+    const work = dt * productionRate(mill, crew.length);
+    // A chapter project takes priority. Resume the paid batch afterwards.
+    if (i === 1 && run.researchWork != null) {
+      run.researchWork += work;
+      if (run.researchWork >= projectCost()) {
+        run.researchWork = null;
+        run.learned.push(9);
+        air.burst(site.p, 0x83ebff, 20);
+        sound("win");
+        say(
+          chapter().final +
+            " complete • " +
+            (requiredPorts() < 5 ? "Secure the last port" : "Return to camp"),
+        );
+        menu();
+        saveGame();
+      }
+      return;
+    }
     if (mill.active == null) {
       let id = mill.queue[0] ?? mill.repeat;
       if (id == null) return;
@@ -411,12 +445,7 @@ function manufacture(dt) {
       mill.active = id;
       mill.queue.shift();
     }
-    mill.worked +=
-      dt *
-      (1 + 0.25 * (mill.rank || 0)) *
-      (era() === 2 && learned(6) ? 2 : 1) *
-      (legacy(2, 0) ? 1.25 : 1) *
-      (1 + (crew.length - 1) * 0.65);
+    mill.worked += work;
     const r = recipes[mill.active];
     if (mill.worked >= r[4]) {
       addStock(r[2], r[3]);
@@ -580,8 +609,9 @@ function factoryPage() {
  <p>Assign available workers automatically when you place the foundation. Production buildings move with your caravan, including on Lyra.</p>`
      : `<div class="staff"><button id="less" ${!staff.length ? "disabled" : ""}>−</button> ${staff.length} / 3 workers <button id="more" ${staff.length >= 3 ? "disabled" : ""}>+</button> <button id="locateMill">Locate</button></div>
  <details><summary>Choose workers · ${staff.map((u) => "#" + (units.indexOf(u) + 1)).join(", ") || "Unstaffed"}</summary><div class="staff">${roster}</div></details>
+ ${i === 1 && run.researchWork != null ? '<p class="here">Chapter research has priority. Other orders resume when it finishes.</p>' : ""}
  <p>${millStatus(i)} • ${m.queue.length} queued. Orders start when a worker and all inputs are available. Issuing field orders takes workers off shift.</p>
- <div class="staff"><button id="millRank" ${(m.rank || 0) >= era() + 1 || wood < 55 + era() * 25 ? "disabled" : ""}>Rank ${m.rank || 0} / ${era() + 1} · +25% speed for ${55 + era() * 25} ${labels()[1]}</button>${i === 0 ? '<button id="serve" class="' + (prod().autoServe ? "chosen" : "") + '">Auto-serve ' + (prod().autoServe ? "on" : "off") + "</button>" : ""}</div>
+ <div class="staff"><button id="millRank" ${(m.rank || 0) >= era() + 1 || wood < 55 + era() * 25 ? "disabled" : ""}>${(m.rank || 0) > era() ? "Rank " + m.rank + " · Fully upgraded this age" : "Upgrade to rank " + ((m.rank || 0) + 1) + " · +25% speed for " + (55 + era() * 25) + " " + labels()[1]}</button>${i === 0 ? '<button id="serve" class="' + (prod().autoServe ? "chosen" : "") + '">Auto-serve ' + (prod().autoServe ? "on" : "off") + "</button>" : ""}</div>
  <div class="queue">${m.queue.map((id, j) => `<button data-remove="${j}">${items[recipes[id][2]][0]} ×</button>`).join("")}</div>
  ${m.repeat != null ? `<p>Maintain ${items[recipes[m.repeat][2]][0]} <input id="limit" type="number" min="1" max="999" aria-label="Stock target" value="${m.limit}"></p>` : ""}
  ${recipes
@@ -638,7 +668,11 @@ function factoryPage() {
     };
   click("#serve", () => (prod().autoServe = !prod().autoServe));
   click("#millRank", () => {
-    if (cost(0, 55 + era() * 25)) m.rank = (m.rank || 0) + 1;
+    if ((m.rank || 0) <= era() && cost(0, 55 + era() * 25)) {
+      m.rank = (m.rank || 0) + 1;
+      menu();
+      saveGame();
+    }
   });
   click("[data-chain]", (b) => {
     const plan = planRecipe(+b.dataset.chain);
@@ -1129,6 +1163,7 @@ function checkRegion() {
   )
     return;
   run.done.push(run.port);
+  menu();
   food += legacy(0, 1) ? 215 : 55;
   if (legacy(0, 1)) run.stores[0] += 10;
   wood += 55;
@@ -1345,6 +1380,27 @@ function ability() {
   run.cooldown = legacy(3, 0) ? 45 : 90;
   say(powers[era()][0] + " activated");
 }
+function progressionHint() {
+  const ports = requiredPorts();
+  if (run.researchWork != null && (ports === 5 || !assigned(1).length))
+    return [projectStatus(), showHall];
+  if (ports >= 3 && !learned(7))
+    return ["Research " + skills(era())[7].name, () => openPanel("Skills")];
+  if (ports >= 3 && paths() < Math.min(ports - 2, 2))
+    return [
+      "Master skill paths · " + paths() + "/2",
+      () => openPanel("Skills"),
+    ];
+  if (ports >= 4 && run.researchWork == null) {
+    const missing = projectSteps().find((step) => !step.met);
+    if (missing)
+      return [missing.label, missing.open || (() => openPanel("Skills"))];
+    if (!learned(9))
+      return ["Research " + chapter().final, () => openPanel("Skills")];
+  }
+  if (ports < 5)
+    return ["Chart a new voyage • Globe", () => openPanel("Globe")];
+}
 function objective() {
   if (won) return "Two worlds united";
   if (battle.active().some((m) => m.raid && m.p.length() < 8))
@@ -1391,8 +1447,8 @@ function objective() {
     );
   }
   if (boss.hp) return "Defeat " + enemy();
-  if (requiredPorts() < 5) return "Chart a new voyage • Globe";
-  if (!learned(9)) return "Research " + chapter().final;
+  const next = progressionHint();
+  if (next) return next[0];
   return planet ? "Unite the colonies" : "Advance at camp";
 }
 const atlas = $("#atlas"),
@@ -1599,25 +1655,82 @@ function focusField(obj) {
   center.copy(obj.p);
   camera();
 }
+// Start during the fourth landing's aftermath so the last voyage and
+// research can run in parallel. Only the five main ports count.
+const projectCost = () => 90 + 30 * era();
+const hallRank = () => prod().mills[1].rank || 0;
+const paths = () => masteries(run.learned);
+const destination = () =>
+  planet ? "United colonies" : stage === 3 ? "Lyra" : ages[stage + 1];
+function projectStatus() {
+  const percent = Math.floor((100 * run.researchWork) / projectCost());
+  const count = assigned(1).length;
+  const seconds = Math.ceil(
+    (projectCost() - run.researchWork) /
+      productionRate(prod().mills[1], count || 1),
+  );
+  return (
+    chapter().final +
+    " · " +
+    percent +
+    "%" +
+    (count ? " · " + seconds + "s" : " · Assign a worker")
+  );
+}
+function showHall() {
+  selectedMill = 1;
+  openPanel("Industry");
+}
+function projectSteps(minPorts = 4) {
+  return [
+    { label: houses[era()], met: tech > era() },
+    era()
+      ? { label: "Legacy", met: run.legacy?.[era() - 1] != null }
+      : {
+          label: baskets
+            ? "Baskets"
+            : training
+              ? "Training"
+              : "Baskets or Training",
+          met: baskets || training,
+        },
+    {
+      label: "Hall rank " + hallRank() + "/" + (era() + 1),
+      met: hasMill(1) && hallRank() > era(),
+      open: showHall,
+    },
+    { label: Math.min(2, paths()) + "/2 paths", met: paths() >= 2 },
+    { label: requiredPorts() + "/5 ports", met: requiredPorts() >= minPorts },
+  ];
+}
+function canStudy(node) {
+  if (node.i === 9)
+    return run.researchWork == null && projectSteps().every((step) => step.met);
+  return node.needs.every(learned);
+}
+function canAdvance() {
+  return learned(9) && projectSteps(5).every((step) => step.met);
+}
 function research(i) {
   const node = skills(era())[i];
   if (
     learned(i) ||
-    !available(i, run.learned, requiredPorts()) ||
+    !canStudy(node) ||
     stock("insight") < insightCost(i) ||
     !pay(node.fee)
   )
     return;
   addStock("insight", -insightCost(i));
-  run.learned.push(i);
-  if (i === 9 && planet) {
-    won = true;
-    resultScreen(true);
-    page = "Journal";
-  }
+  if (i === 9) {
+    run.researchWork = 0;
+    if (!assigned(1).length) assignShift(1);
+    atlas.close();
+    say(chapter().final + " • Staff the Research hall to speed up research");
+    if (!assigned(1).length) showHall();
+  } else run.learned.push(i);
   saveGame();
   menu();
-  drawPage();
+  if (atlas.open) drawPage();
 }
 function openPanel(tab) {
   if (transition.active || traveling) return;
@@ -1719,20 +1832,75 @@ function drawPage() {
     function skill(i) {
       let n = list[i],
         known = learned(i),
-        ready = available(i, run.learned, requiredPorts());
+        ready = canStudy(n);
       if (i !== 9 && i % 3 === 2 && !run.done.includes(0)) return "";
+      if (i === 9 && run.researchWork != null)
+        return `<button class="research known" id="staffProject"><strong>${projectStatus()}</strong><progress value="${run.researchWork}" max="${projectCost()}"></progress>Manage Research hall · ${assigned(1).length}/3 workers</button>`;
       let req =
         i === 9
-          ? "All 5 ports and any 2 branch masters"
+          ? projectSteps()
+              .filter((step) => !step.met)
+              .map((step) => step.label)
+              .join(" · ")
           : n.needs.map((j) => list[j].name).join(" + ");
-      return `<button class="research ${known ? "known" : ready ? "ready" : ""}" data-node="${i}" ${known || !ready || stock("insight") < insightCost(i) || shortfall(n.fee) ? "disabled" : ""}><strong>${n.name}</strong><span>${n.effect}</span><div>${known ? "Researched" : !ready ? "Requires " + req : feeText(n.fee) + (insightCost(i) ? ` <span class="${stock("insight") < insightCost(i) ? "short" : ""}">${insightCost(i)} Insight</span>` : "")}</div></button>`;
+      return `<button class="research ${known ? "known" : ready ? "ready" : ""}" data-node="${i}" ${known || !ready || stock("insight") < insightCost(i) || shortfall(n.fee) ? "disabled" : ""}><strong>${i === 9 && ready && !known ? "Begin " : ""}${n.name}</strong><span>${n.effect}</span><div>${known ? "Researched" : !ready ? "Requires " + req : feeText(n.fee) + (insightCost(i) ? ` <span class="${stock("insight") < insightCost(i) ? "short" : ""}">${insightCost(i)} Insight</span>` : "")}</div></button>`;
     }
-    let heritage = "";
+    let heritage = "",
+      inherited = "";
     for (let j = 0; j < a; j++) {
       const pair = legacies[j];
-      heritage += `<div class="legacy"><small>${chapters[j].name} · ${run.legacy?.[j] == null ? "Choose a permanent legacy" : "Inherited"}</small><div>${pair.map(([name, desc], k) => (run.legacy?.[j] != null && !legacy(j, k) ? "" : `<button data-age="${j}" data-choice="${k}" ${legacy(j, k) ? "disabled" : ""}><strong>${name}</strong> · ${desc}</button>`)).join("")}</div></div>`;
+      if (run.legacy?.[j] != null) {
+        const [name, desc] = pair[run.legacy[j]];
+        inherited += `<p><strong>${name}</strong> · ${desc}</p>`;
+        continue;
+      }
+      heritage += `<div class="legacy"><small>${chapters[j].name} · Choose a permanent legacy</small><div>${pair.map(([name, desc], k) => `<button data-age="${j}" data-choice="${k}"><strong>${name}</strong> · ${desc}</button>`).join("")}</div></div>`;
     }
-    contents.innerHTML = `${heritage}<p class="brief">Research uses supplies. Produce insight at the Research hall under Industry. Master two paths and secure five ports to advance. Skills reset each age.</p><div class="paths">${["Industry", "Survival", "Navigation"].map((name, i) => `<section><h3>${name}</h3>${[0, 1, 2].map((j) => skill(i * 3 + j)).join("")}</section>`).join("")}</div>${skill(9)}`;
+    const steps = projectSteps(5);
+    const portrait = stage < 3 ? "unit" + (stage + 1) + "0" : "compass";
+    let next;
+    if (!run.done.includes(0))
+      next =
+        "Learn " +
+        list[6].name +
+        " to build the " +
+        c.craft +
+        ". Launch it to reveal the third skill in each path.";
+    else if (requiredPorts() < 4)
+      next =
+        "Learn " +
+        list[7].name +
+        " and finish one path to reach port 4. Finish a second path for port 5.";
+    else if (learned(9))
+      next =
+        requiredPorts() < 5
+          ? "Secure the last port."
+          : planet
+            ? "Two worlds united"
+            : "Select camp to advance.";
+    else if (run.researchWork != null)
+      next =
+        "Return to the field to continue research. Up to three workers can help.";
+    else {
+      const seconds = Math.ceil(
+        projectCost() / productionRate(prod().mills[1], 1),
+      );
+      next =
+        "Research takes " +
+        seconds +
+        "s with one worker and pauses other hall orders. You can sail while the crew works.";
+    }
+    contents.innerHTML = `<section class="evolution">
+      <div class="projectTitle">${picture(portrait)}<div><small>${planet ? "Final chapter" : "Next age"}</small><h2>${destination()}</h2></div>
+      <button id="hallShortcut">Research hall</button></div>
+      <div class="milestones">${steps.map(({ label, met }) => `<b class="${met ? "met" : ""}">${label}</b>`).join("")}</div>
+      <p>${next}</p>
+      ${!a && !baskets && !training ? "<p>Buy Baskets at camp or Training at the guard lodge.</p>" : ""}
+      ${requiredPorts() >= 4 ? skill(9) : `<p>Produce Insight at the hall. Start ${c.final} after four ports and finish all five to advance.</p>`}
+    </section>${heritage}${inherited ? "<details><summary>Inherited legacies</summary>" + inherited + "</details>" : ""}
+    <div class="paths">${["Industry", "Survival", "Navigation"].map((name, i) => `<section><h3>${name}${learned(i * 3 + 2) ? " · Mastered" : ""}</h3>${[0, 1, 2].map((j) => skill(i * 3 + j)).join("")}</section>`).join("")}</div>`;
+    $("#hallShortcut").onclick = showHall;
+    if ($("#staffProject")) $("#staffProject").onclick = showHall;
     contents.querySelectorAll("[data-choice]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -1741,6 +1909,7 @@ function drawPage() {
           run.legacy ??= {};
           if (run.legacy[age] != null) return;
           run.legacy[age] = choice;
+          menu();
           if (age === 1 && choice === 1) addStock("insight", 6);
           saveGame();
           drawPage();
@@ -1819,8 +1988,11 @@ function travelLock(i) {
     return "Repel the raid before leaving";
   if (pending()) return "Finish construction first";
   if (!run.done.includes(0)) return "Build the " + chapter().craft + " first";
-  if (i !== 5 && i >= 3 && !learned(7) && !run.done.includes(i))
-    return "Research " + skills(era())[7].name;
+  if ((i === 3 || i === 4) && !run.done.includes(i)) {
+    if (!learned(7)) return "Research " + skills(era())[7].name;
+    if (paths() < i - 2)
+      return i === 3 ? "Master one skill path" : "Master two skill paths";
+  }
   return "";
 }
 
@@ -1990,10 +2162,10 @@ function drawField(dt) {
           );
       }
       const mill = prod().mills[s.facility];
-      s.lights.visible = mill.active != null || mill.made > 0;
+      const active = millActive(s.facility);
+      s.lights.visible = active || mill.made > 0;
       s.lights.children.forEach(
-        (m, i) =>
-          (m.visible = i < 2 ? mill.active != null : i - 2 < (mill.made || 0)),
+        (m, i) => (m.visible = i < 2 ? active : i - 2 < (mill.made || 0)),
       );
     }
   if (
@@ -2003,7 +2175,7 @@ function drawField(dt) {
   ) {
     for (let s of sites) {
       if (s.progress < 1) air.burst(s.p, 0xffb14b, 2);
-      if (s.facility != null && prod().mills[s.facility].active != null)
+      if (s.facility != null && millActive(s.facility))
         air.burst(s.p.clone().add(point(1.1, 0)).setY(2), 0xffcf80, 3);
     }
     if (ship) air.burst(ship.p.clone().add(point(-2, 0)).setY(-1), 0x96eeff, 3);
@@ -2436,7 +2608,7 @@ function step(u, dt) {
       t.p = t.route[t.index];
     } else u.task = null;
   }
-  if (u.shift != null && !walking && prod().mills[u.shift].active != null) {
+  if (u.shift != null && !walking && millActive(u.shift)) {
     const mill = millSite(u.shift);
     u.g.rotation.y = Math.atan2(mill.p.x - u.p.x, mill.p.z - u.p.z);
     working = true;
@@ -2666,9 +2838,9 @@ function workOn(site, dt) {
   saveGame();
 }
 function advance() {
-  if (planet || won) return;
+  if (planet || won || transition.active) return;
   if (pending()) return say("Complete construction before evolving");
-  if (!learned(9)) return openPanel("Skills");
+  if (!canAdvance()) return openPanel("Skills");
   if (!cost(...evolveCost())) return;
   hideTip();
   pointer = hover = drag = orbit = null;
@@ -2693,6 +2865,7 @@ function changeAge() {
   run.port = 0;
   run.done = [];
   run.learned = [];
+  run.researchWork = null;
   run.regions = {};
   run.stores = [0, 0, 0];
   run.cooldown = run.power = 0;
@@ -2841,10 +3014,17 @@ function describe(icon, title, label, fallback, paid, locked) {
         Launch:
           "Found a new colony on Lyra. Your tribe, stockpiles and upgrades travel with you. Production buildings travel with your colony.",
       }[title] || fallback;
+    if (title === "Progress") {
+      category = "Age advancement";
+      stats = [
+        ["Mastered paths", paths() + "/2"],
+        ["Main ports", requiredPorts() + "/5"],
+      ];
+      text = run.researchWork != null ? projectStatus() : fallback;
+    }
     if (title === "Evolve" || title === "Launch") {
       category = "Age advancement";
-      if (tech <= stage) status = "Build " + houses[stage];
-      else if (!learned(9)) status = "Research " + chapter().final;
+      if (!canAdvance()) status = "See Skills";
     }
   }
   if (!status)
@@ -3060,16 +3240,28 @@ function menu() {
       target("Rally", "Choose a rally point on land"),
     );
     if (
-      !planet &&
-      (building === camp || (building.name === houses[era()] && tech > era()))
+      !won &&
+      tech > era() &&
+      (building === camp || building.name === houses[era()])
     ) {
-      purchase(
-        stage === 3 ? "compass" : "unit" + (stage + 1) + "0",
-        stage === 3 ? "Launch" : "Evolve",
-        price(evolveCost()[0]) + " " + price(evolveCost()[1], "wood"),
-        "Advance your tribe",
-        advance,
-      );
+      const icon = stage === 3 ? "compass" : "unit" + (stage + 1) + "0";
+      if (!planet && canAdvance()) {
+        purchase(
+          icon,
+          stage === 3 ? "Launch" : "Evolve",
+          price(evolveCost()[0]) + " " + price(evolveCost()[1], "wood"),
+          "Advance your tribe",
+          advance,
+        );
+      } else {
+        action(
+          icon,
+          "Progress",
+          "Skills",
+          "View requirements for " + destination(),
+          () => openPanel("Skills"),
+        );
+      }
     }
     return;
   }
@@ -3746,9 +3938,10 @@ function hud() {
               : unitName(sel[0]) + " • " + roleName(sel[0])
             : sel.length + " units"),
   );
+  const goal = objective();
   html(
     "#quest",
-    `<small>${place()[0]} · ${requiredPorts()}/5</small>${objective()}`,
+    `<small>${place()[0]} · ${requiredPorts()}/5</small>${goal}${run.researchWork != null && !goal.startsWith(chapter().final) ? "<small>" + projectStatus() + "</small>" : ""}`,
   );
   document.querySelectorAll("[data-page]").forEach((b) => {
     b.hidden =
@@ -3976,8 +4169,8 @@ $("#quest").onclick = () => {
     return openPanel("Industry");
   }
   if (!complete()) return openPanel("Journal");
-  if (requiredPorts() < 5) return openPanel("Globe");
-  if (!learned(9)) return openPanel("Skills");
+  const next = progressionHint();
+  if (next) return next[1]();
   resetView();
   select([], camp);
 };
@@ -4122,6 +4315,10 @@ function simulate(dt) {
   forest(dt);
   fieldTick(dt);
   manufacture(dt);
+  if (planet && !won && !run.defeat && canAdvance()) {
+    won = true;
+    resultScreen(true);
+  }
 }
 var enhance;
 function quality() {
@@ -4152,9 +4349,10 @@ function guidance() {
     return "Choose Build below, then click clear grass near camp. The green ring marks a valid spot.";
   }
   if (!era() && !learned(6))
-    return "Click Flint or Vine above to locate it. Click its crystals to gather. Research Knotted rope in Skills.";
+    return "Click Flint above to locate it. Click its crystals to gather. Research Knotted rope in Skills.";
   if (!run.port && !complete())
     return "Click your objective, then the shipyard order. Send workers to the jetty.";
+  if (complete() && requiredPorts() >= 3) return objective();
   if (!run.port)
     return "Open the Globe and choose another port. Recruit guards at the green lodge before sailing.";
   if (!hasMill(1))
