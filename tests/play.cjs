@@ -1,0 +1,172 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+const { existsSync } = fs;
+
+(async () => {
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    server: { host: "127.0.0.1", port: 0 },
+    logLevel: "error",
+  });
+  await server.listen();
+  const url = server.resolvedUrls.local[0];
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROME_PATH ||
+      (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 700, height: 500 },
+    });
+    page.on("pageerror", (e) => console.error(e));
+    page.on("console", (m) => console.log(m.text()));
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => {};
+    });
+    await page.route("**/main.js*", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          "\n" +
+          fs.readFileSync(__dirname + "/campaign.js", "utf8"),
+      });
+    });
+    await page.goto(url, { timeout: 150000 });
+    if (!(await page.evaluate(() => window.result)))
+      throw Error("Campaign did not reach victory");
+    await page.close();
+    await checkColony(browser, url);
+    await checkVoyage(browser, url);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
+
+// A seeded test fixture exercises the actual menus and persistence.
+async function checkColony(b, url) {
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  p.on("pageerror", (e) => console.log("ERROR", e.message));
+  p.on("response", (r) => {
+    if (r.status() >= 400) console.log(r.status(), r.url());
+  });
+  await p.addInitScript(() => (window.requestAnimationFrame = () => {}));
+  await p.route("**/main.js*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) +
+        `
+ window.pass=seconds=>{for(let i=0;i<seconds*10;i++){time+=.1;units.forEach(u=>step(u,.1));forest(.1);fieldTick(.1);manufacture(.1)}hud()}
+ window.construct=(x,z)=>{build(point(x,z));pass(30);console.log(JSON.stringify(sites.map(t=>[t.name,t.progress])))}
+ window.state=()=>({gear:units[0].gear,buffs:prod().buffs,mills:prod().mills,inv:inv(),tech,mode,sel:sel.length,sites:sites.map(t=>t.name),pos:units.map(u=>u.shift)})
+ window.start=()=>{food=900;wood=900;run.stores=[140,140,0];construct(0,6)}
+ window.store=saveGame
+ hud()
+ `,
+    });
+  });
+  await p.goto(url);
+  assert(await p.locator("#navigation [data-page=Industry]").isHidden());
+  assert(await p.locator("#navigation [data-page=Gear]").isHidden());
+  await p.evaluate(() => start());
+  assert(await p.locator("#navigation [data-page=Industry]").isVisible());
+  assert(await p.locator("#navigation [data-page=Gear]").isHidden());
+  const click = async (sel) => p.locator(sel).first().click({ timeout: 4000 });
+  for (let [mill, x, z] of [
+    [0, 0, -6],
+    [2, 4.8, 2.5],
+    [1, -4, 6],
+  ]) {
+    await click("#navigation [data-page=Industry]");
+    await click('[data-mill="' + mill + '"]');
+    await click("#plan");
+    await p.evaluate(([x, z]) => construct(x, z), [x, z]);
+  }
+
+  await click("#navigation [data-page=Industry]");
+  await click('[data-mill="0"]');
+  await click('[data-make="0"]');
+  await click('[data-mill="1"]');
+  await click('[data-auto="4"]');
+  await click('[data-mill="2"]');
+  await click('[data-make="8"]');
+
+  await click("#closeAtlas");
+  await p.evaluate(() => pass(45));
+
+  await click("#navigation [data-page=Industry]");
+  await click('[data-eat="stew"]');
+  await click("#atlas [data-page=Gear]");
+  await click('[data-unit="0"]');
+  await click('[data-fit="fang"]');
+
+  await p.evaluate(() => store());
+  await p.reload();
+  const data = await p.evaluate(() => state());
+  assert.equal(data.gear.Weapon, "fang");
+  assert.equal(data.sites.length, 4);
+  assert(data.buffs.stew > 0);
+  assert.equal(data.inv.insight, 6);
+  assert.equal(data.mills[1].active, null);
+  assert.equal(data.mills[1].repeat, 4);
+  assert(data.pos.includes(1));
+  await click("#navigation [data-page=Gear]");
+  await click('[data-unit="0"]');
+  await click('[data-clear="Weapon"]');
+  assert.equal((await p.evaluate(() => state())).inv.fang, 1);
+  console.log(
+    "Progressive menus, save, stock targets, meals and equipment passed",
+  );
+  await p.close();
+}
+
+async function checkVoyage(b, url) {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  p.on("pageerror", (e) => console.log("ERROR", e.message));
+  await p.addInitScript(() => {
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (f) => (f.name === "frame" ? null : raf(f));
+  });
+  await p.route("**/main.js*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body:
+        (await response.text()) +
+        `
+ window.testShip=()=>{
+ food=300;wood=300;run.stores=[90,90,0]
+ build(point(0,6));workOn(pending(),12)
+ page="Skills";research(6);order(jobs[0])
+ for(let i=0;i<400;i++){for(let u of units)step(u,.1);fieldTick(.1)}
+ hud()
+ }
+ window.arrived=()=>{hud();renderer.render(scene,cam);return place()[0]}
+ hud()
+ `,
+    });
+  });
+  await p.goto(url);
+  const click = (sel) => p.locator(sel).first().click({ timeout: 5000 });
+  await click("#navigation [data-page=Globe]");
+  await click('[data-id="1"]');
+  assert(await p.locator("#go").isDisabled());
+  await click("#closeAtlas");
+  await p.evaluate(() => testShip());
+  await click("#navigation [data-page=Globe]");
+  await click('[data-id="1"]');
+  await click("#go");
+  await p.locator("#atlas").waitFor({ state: "hidden", timeout: 11000 });
+  assert.equal(await p.evaluate(() => arrived()), "Shellwater");
+  console.log("Boat gate and travel passed");
+}

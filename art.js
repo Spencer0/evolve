@@ -249,8 +249,8 @@ export function plant(g, type, s = 1, era = 0) {
     }
   }
 }
-export function island(other, era = 0) {
-  const [water, grass, light, shade, path] = [
+export function island(other, era = 0, port = 0) {
+  let [water, grass, light, shade, path] = [
     [0x29baca, 0x98cb44, 0xaad74a, 0x80bd44, 0xe3be69],
     [0x15858b, 0xb29c45, 0xd9a541, 0x989236, 0xe5924f],
     [0x427ba6, 0x68ab78, 0x8fb67b, 0x549362, 0xc5b499],
@@ -258,9 +258,66 @@ export function island(other, era = 0) {
     [0x433687, 0xae86cd, 0xbd94db, 0x8757ad, 0xe5b2e1],
   ][era];
 
+  if (port) {
+    let tint = [0, 0x6ba4c5, 0xd98d51, 0x4e788a, 0xb7616b][port];
+    const hue = (c) => new T.Color(c).lerp(new T.Color(tint), 0.32).getHex();
+    grass = hue(grass);
+    shade = hue(shade);
+    light = hue(light);
+    path = hue(path);
+    if (era === 1 && port >= 2) {
+      grass = 0xe0f4fb;
+      light = 0xf2ffff;
+      shade = 0xb6dbec;
+      path = 0x9cc3d1;
+    }
+  }
   alien = other;
   let g = group(scene);
   scene.background = new T.Color(water);
+  if (port) {
+    // Mainland beyond the local command area, sloping away to the harbor.
+    for (let j = -5; j <= 5; j++) {
+      let a = j * 0.37 + port * 0.46;
+      part(
+        g,
+        shade,
+        Math.sin(a) * 29,
+        -1.06,
+        Math.cos(a) * 29,
+        16,
+        0.87,
+        16,
+        1,
+      );
+      for (let i = 0; i < 5; i++) {
+        let b = a + i * 0.061;
+        let r = 32 + Math.sin(i * j + port) * 4;
+        part(
+          g,
+          era >= 3 ? 0x694391 : 0x5b6d66,
+          Math.sin(b) * r,
+          1,
+          Math.cos(b) * r,
+          4,
+          3 + i,
+          4,
+          2,
+        );
+        part(
+          g,
+          era >= 3 ? 0x64eabc : 0xdceddd,
+          Math.sin(b) * r,
+          3 + i * 0.72,
+          Math.cos(b) * r,
+          1.63,
+          1.35 + i * 0.33,
+          1.63,
+          2,
+        );
+      }
+    }
+  }
   for (let [r, y, c] of [
     [29, -0.55, other ? 0x744ab3 : 0x60e4df],
     [26, -0.4, 0xffdf91],

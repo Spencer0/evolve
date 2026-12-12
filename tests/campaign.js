@@ -1,0 +1,183 @@
+// Runs inside the dev module via tests/play.cjs. Only normal game orders,
+// purchases and travel are used. Turn off rendering and advance in 0.2s ticks.
+function check(ok, msg) {
+  if (!ok)
+    throw new Error(
+      msg +
+        " at " +
+        place()[0] +
+        " " +
+        JSON.stringify(bags()) +
+        " " +
+        run.elapsed,
+    );
+}
+function tickFor(seconds) {
+  for (let i = 0; i < Math.ceil(seconds * 5); i++) {
+    time += 0.2;
+    units.forEach((u) => step(u, 0.2));
+    forest(0.2);
+    fieldTick(0.2);
+    manufacture(0.2);
+  }
+}
+function until(test, msg, timeout = 360) {
+  const start = run.elapsed;
+  while (!test()) {
+    tickFor(1);
+    check(run.elapsed - start < timeout, msg);
+  }
+}
+const workers = () => units.filter((u) => u.kind === 0);
+function assign(res, team) {
+  if (!team.length) return;
+  const source =
+    res === 0 || res === 1
+      ? nodes
+          .filter(
+            (n) =>
+              n.type === (res ? "wood" : "food") && !n.fall && !(n.growth < 1),
+          )
+          .sort((a, b) => a.p.length() - b.p.length())[0]
+      : field.find((n) => specialty(n) && n.index === res - 2);
+  check(source, "resource " + res);
+  order(source, team);
+}
+function supply(fee) {
+  if (!shortfall(fee)) return;
+  let team = workers().filter((u) => u.shift == null);
+  for (let i = 0; i < 5; i++) {
+    if (fee[i] <= bags()[i]) continue;
+    let available = team.splice(0, 3);
+    check(available.length, "Insufficient workforce");
+    assign(i, available);
+  }
+  until(() => !shortfall(fee), "supply " + fee);
+}
+function learn(i) {
+  if (learned(i)) return;
+  let n = skills(era())[i];
+  if (insightFee(i) && stock("insight") < insightFee(i)) {
+    supply([120, 80, 0, 0, 0]);
+    prod().mills[1].repeat = 4;
+    if (!assigned(1).length) assignShift(1);
+    until(() => stock("insight") >= insightFee(i), "produce insight");
+  }
+  supply(n.fee);
+  research(i);
+  check(learned(i), "Research " + n.name);
+}
+function organize() {
+  const team = workers().filter((u) => u.shift == null);
+  assign(2, team.slice(0, 3));
+  assign(3, team.slice(3, 6));
+  if (run.port) assign(4, team.slice(6, 9));
+  assign(1, team.slice(9, 11));
+  assign(0, team.slice(11, 13));
+}
+function develop() {
+  check(travelLock(1), "ship required");
+  supply([0, 40, 0, 0, 0]);
+  let slot;
+  for (let j = 0; j < 150; j++) {
+    let p = point(Math.sin(j) * 7, Math.cos(j) * 7);
+    if ([...nodes, ...sites].every((n) => dist(p, n.p) > 2.8)) {
+      slot = p;
+      break;
+    }
+  }
+  check(slot, "building plot");
+  select(workers());
+  build(slot);
+  until(() => tech > era(), "building");
+  if (!era()) {
+    assign(0, workers());
+    while (units.length < 13) {
+      until(() => food >= 15, "worker cost");
+      hire(0);
+    }
+    assign(0, workers());
+    while (units.length < 18) {
+      until(() => food >= 25, "guard cost");
+      hire(1);
+    }
+  }
+  if (!era()) {
+    supply([0, 85, 0, 0, 0]);
+    select(workers().slice(0, 3));
+    build(point(0, -6), false, 1);
+    until(() => hasMill(1), "research hall");
+  }
+  organize();
+  learn(6);
+}
+function runMission() {
+  if (mission() === "sync") {
+    supply([0, 1, 2, 3, 4].map((k) => jobs.reduce((n, t) => n + t.fee[k], 0)));
+    for (let i = 0; i < 3; i++)
+      order(jobs[i], workers().slice(3 * i, 3 * i + 3));
+    until(() => jobs.every((j) => j.done), "synchronize");
+  } else
+    for (const t of jobs) {
+      supply(t.fee);
+      let crew = workers()
+        .filter((u) => u.shift == null)
+        .slice(-3);
+      if (mission() === "defend")
+        order(
+          { p: t.p },
+          units.filter((u) => u.kind === 1),
+        );
+      order(t, crew);
+      until(() => t.progress === 1, "work " + t.label);
+      if (!t.done) {
+        for (let i = 0; i < 38 && !t.done; i++) {
+          if (t.traveler) order(t, crew);
+          tickFor(2);
+        }
+      }
+      check(t.done, "escort");
+    }
+  if (boss.hp) {
+    let fighters = units.filter((u) => u.kind === 1);
+    for (let i = 0; i < 12 && boss.hp; i++) {
+      until(() => fighters.every((u) => !u.down), "recover");
+      order(boss, fighters);
+      tickFor(22);
+    }
+    check(!boss.hp, "battle");
+  }
+  check(complete(), "port");
+}
+for (let epoch = 0; epoch < 5; epoch++) {
+  develop();
+  runMission();
+  for (let i = 1; i <= 4; i++) {
+    if (i === 3) learn(7);
+    check(!travelLock(i), "travel " + travelLock(i));
+    travel(i);
+    organize();
+    tickFor(3);
+    if (i === 1) {
+      learn(0);
+      learn(1);
+      learn(3);
+      learn(4);
+      learn(2);
+    }
+    if (i === 2) learn(5);
+    runMission();
+    console.log("Cleared", place()[0], Math.round(run.elapsed));
+  }
+  check(run.done.length === 5, "all landings");
+  learn(9);
+  if (!planet) {
+    supply([60, 50, 0, 0, 0]);
+    advance();
+    check(transition.active, "evolution");
+    transition.skip();
+  }
+}
+check(won, "Victory");
+console.log("Campaign complete", timeLabel(run.elapsed));
+window.result = run.elapsed;
