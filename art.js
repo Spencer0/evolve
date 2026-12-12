@@ -131,7 +131,96 @@ function fronds(g, y, r, n) {
     ).rotation.x = 0.57;
   }
 }
-export function plant(g, type, s = 1) {
+export function plant(g, type, s = 1, era = 0) {
+  if (era) {
+    g.scale.setScalar(s);
+    if (type === "wood") {
+      if (era === 1) {
+        part(g, 0x583526, 0, 1.27, 0, 0.33, 1.27, 0.33, 1);
+        for (let j = 0; j < 7; j++)
+          part(
+            g,
+            [0xd85d20, 0xffb934, 0xf38517][j % 3],
+            Math.cos(j * 2) * 0.71,
+            2.38 + j * 0.19,
+            Math.sin(j * 2) * 0.71,
+            0.99,
+            0.9,
+            1,
+          );
+      } else if (era === 2) {
+        for (let j = 0; j < 7; j++) {
+          let a = (j * tau) / 7;
+          part(
+            g,
+            j % 2 ? 0x50697e : 0x8395a0,
+            0.66 * Math.cos(a),
+            0.7,
+            0.66 * Math.sin(a),
+            0.76,
+            0.64,
+            0.77,
+          );
+          part(
+            g,
+            j % 2 ? 0xd27a38 : 0xffb16a,
+            0.57 * Math.cos(a),
+            1.26,
+            0.57 * Math.sin(a),
+            0.49,
+            0.99,
+            0.52,
+            4,
+          ).rotation.z = 0.39 * Math.cos(a);
+        }
+      } else {
+        for (let j = 0; j < 6; j++) {
+          let a = (j * tau) / 6,
+            c = era === 3 ? [0x38efec, 0x406ee7] : [0xff76dc, 0x9234ed];
+          part(
+            g,
+            c[j % 2],
+            0.61 * Math.cos(a),
+            1.12,
+            0.61 * Math.sin(a),
+            0.48,
+            1.37,
+            0.48,
+            4,
+          ).rotation.z = -0.4 * Math.cos(a);
+        }
+        part(
+          g,
+          era === 3 ? 0x8bfff2 : 0xffbcf7,
+          0,
+          1.7,
+          0,
+          0.71,
+          1.97,
+          0.71,
+          4,
+        );
+      }
+    } else {
+      for (let j = 0; j < 10; j++) {
+        const x = 0.68 * Math.sin(j * 2),
+          z = 0.68 * Math.cos(j * 2),
+          y = 0.56 + (j % 4) * 0.15;
+        if (era === 1) {
+          part(g, 0x4a8646, x, 0.33, z, 0.47, 0.47, 0.48);
+          part(g, 0x6349d8, x, y, z, 0.34);
+        } else if (era === 2) {
+          part(g, 0xd89623, x, 0.43, z, 0.07, 0.48, 0.07, 1);
+          part(g, 0xffcf40, x, y + 0.28, z, 0.19, 0.47, 0.19);
+        } else {
+          part(g, 0x483668, x, 0.38, z, 0.15, 0.46, 0.15, 1);
+          part(g, era === 3 ? 0xe971ff : 0x46ffca, x, y, z, 0.36, 0.24, 0.36);
+        }
+      }
+    }
+    return;
+  }
+
   g.scale.setScalar(s);
   if (type === "wood") {
     for (let i = 0; i < 5; i++)
@@ -160,10 +249,18 @@ export function plant(g, type, s = 1) {
     }
   }
 }
-export function island(other) {
+export function island(other, era = 0) {
+  const [water, grass, light, shade, path] = [
+    [0x29baca, 0x98cb44, 0xaad74a, 0x80bd44, 0xe3be69],
+    [0x15858b, 0xb29c45, 0xd9a541, 0x989236, 0xe5924f],
+    [0x427ba6, 0x68ab78, 0x8fb67b, 0x549362, 0xc5b499],
+    [0x162764, 0x455ba0, 0x576ed1, 0x464389, 0x7b95d6],
+    [0x433687, 0xae86cd, 0xbd94db, 0x8757ad, 0xe5b2e1],
+  ][era];
+
   alien = other;
   let g = group(scene);
-  scene.background = new T.Color(other ? 0x433687 : 0x29baca);
+  scene.background = new T.Color(water);
   for (let [r, y, c] of [
     [29, -0.55, other ? 0x744ab3 : 0x60e4df],
     [26, -0.4, 0xffdf91],
@@ -172,17 +269,7 @@ export function island(other) {
     let m = part(g, c, 0, y - 0.8, 0, r, 0.8, r, 1);
     m.geometry = new T.CylinderGeometry(1, 1.04, 2, 64);
   }
-  let ground = part(
-    g,
-    other ? 0xae86cd : 0x98cb44,
-    0,
-    -0.21,
-    0,
-    23.8,
-    0.2,
-    23.8,
-    1,
-  );
+  let ground = part(g, grass, 0, -0.21, 0, 23.8, 0.2, 23.8, 1);
   ground.geometry = new T.CylinderGeometry(1, 1, 2, 64);
   for (let i = 0; i < 900; i++) {
     let a = rand() * tau,
@@ -196,7 +283,7 @@ export function island(other) {
     if (r > 23) continue;
     part(
       g,
-      other ? 0xbd94db : rand() < 0.5 ? 0xaad74a : 0x80bd44,
+      rand() < 0.5 ? light : shade,
       x,
       -0.03,
       z,
@@ -209,7 +296,7 @@ export function island(other) {
       for (let j = -1; j <= 1; j++)
         part(
           g,
-          other ? 0x694988 : 0x609e31,
+          [0x609e31, 0xb1561a, 0x38835a, 0x52e7d6, 0x694988][era],
           x + j * 0.1,
           0.13,
           z,
@@ -224,11 +311,11 @@ export function island(other) {
   }
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 21; j++) {
-      let a = (i * tau) / 5 + 0.36,
+      let a = (i * tau) / 5 + 0.36 + era * 0.42,
         r = j * 0.61;
       part(
         g,
-        other ? 0xe5b2e1 : 0xe3be69,
+        path,
         Math.sin(a) * r + Math.sin(j * 0.38),
         0.019,
         Math.cos(a) * r,
@@ -238,7 +325,7 @@ export function island(other) {
         1,
       );
     }
-  part(g, other ? 0xe5b2e1 : 0xe3be69, 0, 0.027, 0, 4.8, 0.022, 4.4, 1);
+  part(g, path, 0, 0.027, 0, 4.8, 0.022, 4.4, 1);
   for (let i = 0; i < 90; i++) {
     let a = rand() * tau,
       r = rand() * 4.7;
@@ -255,7 +342,60 @@ export function island(other) {
   }
   return g;
 }
-export function hut(g, k) {
+export function hut(g, k, era = 0) {
+  if (era) {
+    const trim = [0xf4b440, 0x38c697, 0xcb573c, 0x497bea, 0xb461d4, 0xe8dbbe][
+      k % 6
+    ];
+    if (era === 1) {
+      part(g, 0x804628, 0, 0.82, 0, 1.28, 0.82, 1.28, 1);
+      for (let j = 0; j < 12; j++) {
+        let p = group(g);
+        p.rotation.y = (j * tau) / 12;
+        part(p, 0xab7451, 0, 0.88, 1.23, 0.15, 0.91, 0.15, 1);
+        part(p, 0xf6e0a2, 0, 1.91, 1.23, 0.19, 0.36, 0.19, 2);
+      }
+      for (let j = 0; j < 3; j++)
+        part(
+          g,
+          j === 1 ? trim : 0x624738,
+          0,
+          1.7 + j * 0.53,
+          0,
+          1.75 - j * 0.43,
+          0.47,
+          1.75 - j * 0.43,
+          2,
+        );
+      part(g, dark, 0, 0.64, 1.28, 0.39, 0.65, 0.17, 3);
+      part(g, trim, 0, 3.2, 0, 0.31, 0.51, 0.31, 4);
+    } else if (era === 2) {
+      part(g, 0xe2ca9d, 0, 0.93, 0, 1.17, 0.93, 1.12, 3);
+      for (let i of [-1, 1]) {
+        part(g, trim, i * 0.68, 2.23, 0, 0.92, 0.14, 1.46, 3).rotation.z =
+          -i * 0.59;
+        part(g, 0x4d7684, i * 0.77, 1, 1.13, 0.23, 0.28, 0.05, 3);
+        part(g, bark, i * 1.13, 1, 1.13, 0.07, 1, 0.07, 3);
+      }
+      part(g, 0xb77348, 0, 2.13, 0, 0.63, 0.63, 1.11, 3).rotation.z = 0.785;
+      part(g, 0x694238, 0, 0.72, 1.16, 0.33, 0.72, 0.06, 3);
+      part(g, 0x8f6050, 0.78, 2.48, -0.55, 0.22, 0.72, 0.22, 3);
+      part(g, 0x634337, 0.78, 3.19, -0.55, 0.28, 0.1, 0.28, 3);
+    } else {
+      let glow = era === 3 ? 0x47f9ef : 0xff6cd3;
+      part(g, 0x31365c, 0, 0.97, 0, 1.14, 0.97, 1.14, 1);
+      for (let j = 0; j < 3; j++) {
+        part(g, 0xd7e7ff, 0, 0.3 + j * 0.75, 0, 1.38, 0.21, 1.38, 1);
+        part(g, glow, 0, 0.54 + j * 0.75, 0, 1.34, 0.04, 1.34, 1);
+      }
+      part(g, trim, 0, 2.09, 0, 1.14, 0.64, 1.14);
+      part(g, glow, 0, 3, 0, 0.29, 0.61, 0.29, 4);
+      for (let i of [-1, 1])
+        part(g, trim, i * 1.26, 0.95, 0, 0.24, 0.95, 0.32, 3);
+    }
+    return;
+  }
+
   part(g, bark, 0, 0.8, 0, 1.18, 0.8, 1.18, 1);
   for (let i = 0; i < 12; i++) {
     let p = group(g);
@@ -334,9 +474,19 @@ export function character(g, stage, kind) {
   part(body, gold, 0, 0.81, 0.37, 0.104, 0.12, 0.055, 4);
   let head = group(body, 0, 1.34, 0);
   head.rotation.x = -0.26;
+  if (stage === 1) head.scale.set(1.04, 0.94, 1.02);
+  if (stage === 2) head.scale.set(0.88, 1, 0.95);
+  if (stage === 3) head.scale.set(0.94, 1.11, 1);
+
   rounded(head, fur, 0, 0, 0, 0.585, 0.54, 0.515);
   for (let i of [-1, 1]) {
-    if (stage < 3) {
+    if (stage === 1) {
+      rounded(body, fur, i * 0.38, 0.78, -0.04, 0.24, 0.27, 0.27);
+    }
+    if (stage === 2) {
+      rounded(head, skin, i * 0.53, -0.04, 0, 0.1, 0.158, 0.09);
+      rounded(head, skin, 0, -0.05, 0.33, 0.46, 0.44, 0.218);
+    } else if (stage < 2) {
       rounded(head, fur, i * 0.54, 0, 0, 0.215, 0.24, 0.145);
       rounded(head, skin, i * 0.56, 0.01, 0.085, 0.145, 0.155, 0.088);
     }
@@ -358,14 +508,22 @@ export function character(g, stage, kind) {
     rounded(arm, fur, i * 0.065, -0.24, 0, 0.123, 0.31, 0.134).rotation.z =
       i * 0.28;
     rounded(arm, skin, i * 0.14, -0.5, 0.04, 0.127, 0.14, 0.142);
+    if (stage === 1) arm.scale.set(1.48, 1.26, 1.35);
+    if (stage === 3)
+      rounded(arm, 0x89fbf4, i * 0.09, -0.36, 0.03, 0.153, 0.04, 0.16);
     arms.push(arm);
     let leg = group(body, i * 0.18, 0.32, 0);
     rounded(leg, fur, 0, -0.09, 0, 0.143, 0.22, 0.15);
     rounded(leg, skin, 0, -0.19, 0.08, 0.147, 0.105, 0.194);
     legs.push(leg);
   }
-  rounded(head, skin, 0, -0.143, 0.468, 0.31, 0.195, 0.158);
-  rounded(head, dark, 0, -0.088, 0.621, 0.069, 0.044, 0.033);
+  if (stage === 2) {
+    rounded(head, skin, 0, -0.08, 0.55, 0.065, 0.06, 0.043);
+    rounded(head, dark, 0, -0.19, 0.539, 0.066, 0.015, 0.012);
+  } else {
+    rounded(head, skin, 0, -0.143, 0.468, 0.31, 0.195, 0.158);
+    rounded(head, dark, 0, -0.088, 0.621, 0.069, 0.044, 0.033);
+  }
   for (let i = -1; i <= 1; i++)
     rounded(
       head,

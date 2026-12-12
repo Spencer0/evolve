@@ -1,3 +1,5 @@
+import { tip as bindTip, hideTip, refreshTip } from "./tips";
+import { transition } from "./transition";
 import { outline } from "./outline";
 import "./style.css";
 import * as T from "three";
@@ -41,8 +43,27 @@ sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.024;
 scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffdba2, 1.68));
 const up = new V(0, 1, 0);
-const picture = (id, alt = "") =>
-  `<img src="./icons/${id}.${["seed", "compass", "training", "flag", "stop"].includes(id) ? "svg" : "png"}" alt="${alt}">`;
+const era = () => stage + planet;
+const resources = [
+  ["Fruit", "Wood", "Sunleaf Jungle"],
+  ["Berries", "Hardwood", "Amber Highlands"],
+  ["Grain", "Copper", "River Plains"],
+  ["Spores", "Prism", "Prism Coast"],
+  ["Nectar", "Aether", "Lyra"],
+];
+const harvest = (k) => (k === 3 ? 14 : 6) + (baskets ? 4 : 0) + stage * 2;
+const damage = (k) => [3, 17, 32, 20][k] * (training ? 1.25 : 1) * (stage + 1);
+const picture = (id, alt = "") => {
+  if (id === "food" || id === "wood")
+    alt = resources[era()][id === "food" ? 0 : 1];
+  if (era()) {
+    if (id === "gather") id = "food";
+    if (id.startsWith("house")) id = "house" + (Number(id.slice(5)) + 1);
+    if (["food", "wood"].includes(id) || id.startsWith("house"))
+      id = "era" + era() + id;
+  }
+  return `<img src="./icons/${id}.${["seed", "compass", "training", "flag", "stop"].includes(id) ? "svg" : "png"}" alt="${alt}">`;
+};
 let seeds = 0,
   treeModel;
 let yaw = 0,
@@ -140,7 +161,10 @@ function dress(u) {
   u.body?.removeFromParent();
   Object.assign(u, character(u.g, stage, u.kind));
 }
-function world() {
+function world(transform = false) {
+  const previous = transform ? nodes : null;
+  const oldBoss = boss;
+
   hover = null;
   for (let n of [...nodes, camp, lodge]) n.g?.removeFromParent();
   terrain?.removeFromParent();
@@ -148,56 +172,70 @@ function world() {
   boss?.g.removeFromParent();
   sites.forEach((s) => s.g.removeFromParent());
   nodes = [];
-  sites = [];
+  if (!transform) sites = [];
   flames = [];
-  let land = island(planet);
+  let land = island(planet, era());
   let template = group(scene);
-  plant(template, "wood");
+  plant(template, "wood", 1, era());
   treeModel = bake(template);
   treeModel.removeFromParent();
   function node(x, z, type, s = 1) {
     if (type === "wood") return addTree(point(x, z), s, 1);
     let g = group(scene);
-    plant(g, type, s);
+    plant(g, type, s, era());
     g = bake(g);
     g.position.set(x, 0, z);
     nodes.push({ g, p: point(x, z), type, s });
   }
-  for (let [x, z] of [
-    [-7, -2],
-    [-9, -4],
-    [-6, -5],
-    [7, 4],
-    [9, 3],
-    [-10, 5],
-    [11, -4],
-  ])
-    node(x, z, "wood", 1.08 + rand() * 0.34);
-  for (let [x, z] of [
-    [6, -2],
-    [8, -1],
-    [6.7, -4],
-    [-6, 4],
-    [-8, 3],
-  ])
-    node(x, z, "food");
-  for (let i = 0; i < 84; i++) {
-    let a = i * 2.4,
-      r = 12 + rand() * 10,
-      x = r * Math.sin(a),
-      z = r * Math.cos(a);
-    if (dist(point(x, z), point(0, -16)) < 4) continue;
-    node(x, z, i % 6 ? "wood" : "food", 0.8 + rand() * 0.66);
+  if (transform) {
+    for (const n of previous) {
+      if (n.fall) continue;
+      if (n.type === "wood") {
+        addTree(n.p, n.s, n.growth);
+        nodes.at(-1).wood = n.wood;
+      } else node(n.p.x, n.p.z, n.type, n.s);
+    }
+  } else {
+    for (let [x, z] of [
+      [-7, -2],
+      [-9, -4],
+      [-6, -5],
+      [7, 4],
+      [9, 3],
+      [-10, 5],
+      [11, -4],
+    ])
+      node(x, z, "wood", 1.08 + rand() * 0.34);
+    for (let [x, z] of [
+      [6, -2],
+      [8, -1],
+      [6.7, -4],
+      [-6, 4],
+      [-8, 3],
+    ])
+      node(x, z, "food");
+    for (let i = 0; i < 84; i++) {
+      let a = i * 2.4,
+        r = 12 + rand() * 10,
+        x = r * Math.sin(a),
+        z = r * Math.cos(a);
+      if (dist(point(x, z), point(0, -16)) < 4) continue;
+      node(x, z, i % 6 ? "wood" : "food", 0.8 + rand() * 0.66);
+    }
   }
   for (let i = 0; i < 65; i++) {
     let a = rand() * tau,
       r = 14 + rand() * 10;
     part(land, 0x879394, r * Math.sin(a), 0, r * Math.cos(a), 1, rand() * 2, 1);
   }
-  for (const home of [camp, lodge]) {
+  for (const home of structures()) {
     let g = group(scene);
     if (home === lodge) g.scale.setScalar(0.74);
-    hut(g, home === camp ? 0 : 1);
+    hut(
+      g,
+      home === camp ? 0 : home === lodge ? 1 : houses.indexOf(home.name) + 1,
+      era(),
+    );
     home.g = bake(g);
     home.g.position.copy(home.p);
   }
@@ -238,6 +276,16 @@ function world() {
     max: planet ? 600 : 320,
     type: "boss",
   };
+  if (transform) {
+    boss.hp = oldBoss.hp;
+    boss.g.visible = boss.hp > 0;
+    for (let u of units) {
+      const t = u.task;
+      if (t === oldBoss) u.task = boss;
+      else if (t?.type)
+        u.task = nodes.find((n) => dist(t.p, n.p) < 0.001) || null;
+    }
+  }
   center.set(0, 0, 0);
   camera();
 }
@@ -256,7 +304,7 @@ function order(t, group = sel) {
   if (t.type === "site") group = group.filter((u) => !u.kind && !u.down);
   else if (t.type && t !== boss) group = group.filter(canGather);
   if (t.type === "wood" && (t.growth < 1 || t.fall))
-    return say("Wait for the palm to mature");
+    return say("Wait for growth to finish");
   if (!group.length) {
     say("Select a worker to gather or a unit to command");
     return;
@@ -335,11 +383,7 @@ function step(u, dt) {
       u.cargo.removeFromParent();
     } else if (t === boss) {
       working = true;
-      boss.hp = Math.max(
-        0,
-        boss.hp -
-          dt * [3, 17, 32, 20][u.kind] * (training ? 1.25 : 1) * (stage + 1),
-      );
+      boss.hp = Math.max(0, boss.hp - dt * damage(u.kind));
       u.hp -= dt * [22, 10, 7, 8][u.kind];
       if (u.hp <= 0) {
         u.down = true;
@@ -350,7 +394,7 @@ function step(u, dt) {
       if (!boss.hp) {
         boss.g.visible = false;
         food += 50;
-        say("Mammoth defeated  •  +50 fruit");
+        say("Mammoth defeated • +50 " + resources[era()][0]);
       }
     } else if (t.type === "site") {
       working = true;
@@ -361,7 +405,7 @@ function step(u, dt) {
       if (u.wait > 1.55) {
         u.wait = 0;
         u.load = t.type;
-        u.amount = (u.kind === 3 ? 14 : 6) + (baskets ? 4 : 0) + stage * 2;
+        u.amount = harvest(u.kind);
         if (t.type === "wood") {
           u.amount = Math.min(u.amount, t.wood);
           t.wood -= u.amount;
@@ -369,7 +413,7 @@ function step(u, dt) {
             t.fall = 0.001;
             seeds++;
             if (hover === t) hover = null;
-            say("Palm felled • +1 seed");
+            say(resources[era()][1] + " depleted • +1 seed");
           }
         }
         u.cargo = part(
@@ -411,7 +455,16 @@ function step(u, dt) {
 }
 function cost(f, w) {
   if (food < f || wood < w) {
-    say("Need " + f + " fruit and " + w + " wood");
+    say(
+      "Need " +
+        f +
+        " " +
+        resources[era()][0] +
+        " and " +
+        w +
+        " " +
+        resources[era()][1],
+    );
     return false;
   }
   food -= f;
@@ -443,7 +496,7 @@ function addTree(p, s, growth) {
   nodes.push({ g, p, s, growth, type: "wood", wood: 48, fall: 0 });
 }
 function replant(p) {
-  if (!seeds) return say("Harvest a whole palm for a seed");
+  if (!seeds) return say("Deplete a deposit for a seed");
   if (
     p.length() < 4.7 ||
     p.length() > 22 ||
@@ -453,7 +506,7 @@ function replant(p) {
   seeds--;
   addTree(p, 1.15, 0);
   cancelMode();
-  say("Palm planted • Matures in 20 seconds");
+  say("Seed planted • Matures in 20 seconds");
 }
 function forest(dt) {
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -489,7 +542,7 @@ function build(p) {
   let g = group(scene, p.x, 0, p.z);
   let model = group(g),
     scaffold = group(g);
-  hut(model, stage + planet + 1);
+  hut(model, stage + planet + 1, era());
   for (let j = 0; j < 8; j++) {
     let pole = group(scaffold);
     pole.rotation.y = (j * tau) / 8;
@@ -567,6 +620,18 @@ function advance() {
     return say("Defeat the mammoth first");
   }
   if (!cost(60, 50)) return;
+  hideTip();
+  pointer = hover = drag = orbit = null;
+  Object.keys(keys).forEach((k) => (keys[k] = 0));
+  transition.start(
+    renderer,
+    stage,
+    resources[era() + 1],
+    stage === 3 ? "Lyra" : ages[stage + 1],
+    changeAge,
+  );
+}
+function changeAge() {
   if (stage === 3) {
     planet = 1;
     building = camp;
@@ -579,13 +644,16 @@ function advance() {
     say("Welcome to Lyra • Defeat its guardian and build a beacon");
   } else {
     stage++;
+    world(true);
     units.forEach((u) => {
       if (u.kind >= 2) u.kind = 1;
       dress(u);
     });
     say("Welcome to the age of " + ages[stage]);
   }
+  resetView();
   menu();
+  hud();
 }
 function cancelMode() {
   mode = "";
@@ -624,7 +692,89 @@ function convert(from, to) {
   }
   menu();
 }
+function describe(icon, title, label, fallback, paid, locked) {
+  const k = ["Worker", "Guard", ...heroes[stage]].indexOf(title);
+  const priceFor = {
+    Worker: [15],
+    Guard: [25],
+    Training: [0, 30],
+    Baskets: [0, 25],
+    Build: [0, 40],
+    Arm: [sel.filter((u) => !u.kind && !u.down).length * 10],
+    Plant: [0, 0, 1],
+    Evolve: [60, 50],
+    Launch: [60, 50],
+  };
+  const [f = 0, w = 0, s = 0] = k > 1 ? [35] : priceFor[title] || [];
+  let category = paid ? "Tribe upgrade" : "Command",
+    stats = [],
+    text = fallback,
+    status = "";
+  if (k >= 0) {
+    category = [
+      "Recruit • Worker",
+      "Recruit • Guard",
+      "Hero • Champion",
+      "Hero • Forager",
+    ][k];
+    text = [
+      "Collect supplies, construct buildings and plant seeds. Arm a worker to turn them into a guard.",
+      "Protect the tribe and hunt the mammoth. Disarm to return to gathering.",
+      "Your strongest fighter. Send this champion to lead the hunt. Becomes a guard next age.",
+      `Carries ${harvest(3)} per trip, ${harvest(3) - harvest(0)} more than a worker. Can also fight. Becomes a guard next age.`,
+    ][k];
+    stats = [
+      ["Health", 100],
+      ["Damage/s", damage(k)],
+    ];
+    if (k === 0 || k === 3) stats.push(["Per trip", harvest(k)]);
+    if (units.length >= 20) status = "Tribe full";
+  } else {
+    text =
+      {
+        Baskets:
+          "All gatherers carry 4 more supplies per trip. Lasts through evolution.",
+        Training:
+          "Increases damage for every tribe member by 25%, including future recruits.",
+        Build: `Place the ${houses[era()]} on clear ground 5–11 steps from camp. One worker takes 12 seconds. More builders finish faster.`,
+        Plant: `Use a seed to grow a new deposit outside camp. Yields 48 ${resources[era()][1]} after 20 seconds.`,
+        Gather: `Choose ${fallback}. Gatherers deliver supplies to camp and repeat automatically.`,
+        Arm: "Spend 10 per available worker to train guards. Disarm for free to return to work.",
+        Assist:
+          "Send selected workers to the construction site. Progress pauses when all workers leave.",
+        Explore: "Patrol the coast until given another order.",
+        Rally:
+          "Choose where new recruits assemble. You can also right-click the ground with this building selected.",
+        Evolve: `Enter the age of ${ages[stage + 1]}. Buildings transform and stockpiles convert one-for-one. Heroes become guards.`,
+        Launch:
+          "Found a new colony on Lyra. Your tribe, stockpiles and upgrades travel with you. Buildings stay on Earth.",
+      }[title] || fallback;
+    if (title === "Evolve" || title === "Launch") {
+      category = "Age advancement";
+      if (tech <= stage) status = "Build " + houses[stage];
+      else if (stage === 1 && boss.hp) status = "Defeat mammoth";
+    }
+    if (title === "Build" && planet && boss.hp) status = "Defeat guardian";
+  }
+  if (!status)
+    status =
+      f > food
+        ? "Need " + (f - food) + " " + resources[era()][0]
+        : w > wood
+          ? "Need " + (w - wood) + " " + resources[era()][1]
+          : s > seeds
+            ? "Need a seed"
+            : "";
+  const footer = paid
+    ? `<span>${locked ? label : "Cost &nbsp; " + label}</span><strong class="${status && !locked ? "missing" : ""}">${locked ? "Complete" : status || "Available"}</strong>`
+    : label.length === 1
+      ? "Hotkey &nbsp; " + label
+      : "";
+  return { title, category, icon: picture(icon), text, stats, footer };
+}
+
 function menu() {
+  hideTip();
   $("#era").innerHTML =
     "<i>" +
     picture("unit" + stage + "0") +
@@ -653,7 +803,7 @@ function menu() {
     const b = document.createElement("button");
     b.innerHTML =
       "<i>" + picture(icon) + "</i>" + name + "<small>" + label + "</small>";
-    b.title = tip;
+    bindTip(b, () => describe(icon, name, label, tip, panel === shop, !fn));
     b.dataset.command = name;
     b.disabled = !fn;
     b.onclick = () => {
@@ -784,8 +934,8 @@ function menu() {
       "gather",
       "Gather",
       "G",
-      "Harvest fruit or wood",
-      target("Gather", "Choose fruit or a palm tree"),
+      resources[era()].slice(0, 2).join(" or "),
+      target("Gather", "Choose a resource"),
     );
   if (workers.length && pending())
     action(
@@ -809,10 +959,15 @@ function menu() {
           ),
     );
   if (workers.length)
-    purchase("seed", "Plant", price(1, "seed"), "Plant a palm", () =>
-      seeds
-        ? target("Plant", "Choose clear grass")()
-        : say("Fell a palm to earn seeds"),
+    purchase(
+      "seed",
+      "Plant",
+      price(1, "seed"),
+      "Grow " + resources[era()][1],
+      () =>
+        seeds
+          ? target("Plant", "Choose clear grass")()
+          : say("Deplete a deposit for seeds"),
     );
   action("compass", "Explore", "Patrol", "Scout the island perimeter", explore);
   if (workers.length)
@@ -914,7 +1069,11 @@ for (const [title, path, run] of [
   ["Reset view (Space)", "M3 11l9-8 9 8M6 9v11h12V9", resetView],
 ]) {
   let button = document.createElement("button");
-  button.title = title;
+  bindTip(button, () => ({
+    title,
+    category: "Camera",
+    text: "Middle-drag to orbit. Scroll to zoom.",
+  }));
   button.setAttribute("aria-label", title);
   button.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg>`;
   button.onclick = run;
@@ -1021,7 +1180,7 @@ canvas.onpointerup = (e) => {
   if (t?.type === "site") return order(t);
   if (mode === "Build") return build(p);
   if (mode === "Gather" && (!t?.type || t === boss))
-    return say("Choose a palm or fruit bush");
+    return say("Choose a resource");
   if (t?.type) return order(t);
   if (!e.button && e.pointerType !== "touch") return select([]);
   if (p.length() < 24) order({ p });
@@ -1056,6 +1215,16 @@ function pause() {
 }
 $("#pause").onclick = pause;
 $("dialog button").onclick = () => $("dialog").close();
+bindTip($("#help"), () => ({
+  title: "Field guide",
+  category: "Controls",
+  text: "Review commands, camera controls and construction rules.",
+}));
+bindTip($("#pause"), () => ({
+  title: paused ? "Resume" : "Pause",
+  category: "Game • P",
+  text: "Toggle simulation time.",
+}));
 $("#help").onclick = () => {
   if (!paused) pause();
   $("dialog").showModal();
@@ -1065,6 +1234,17 @@ $("dialog").onclose = () => {
 };
 onkeydown = (e) => {
   let k = e.key.toLowerCase();
+  if (transition.active) {
+    if (["escape", " "].includes(k)) transition.skip();
+    e.preventDefault();
+    return;
+  }
+  if (
+    k === " " &&
+    e.target.tagName === "BUTTON" &&
+    e.target.matches(":focus-visible")
+  )
+    return;
   keys[k] = 1;
   if (k === "escape") {
     if (mode) cancelMode();
@@ -1085,6 +1265,20 @@ function html(s, v) {
   let e = $(s);
   if (e.innerHTML !== v) e.innerHTML = v;
 }
+bindTip($("#stock"), () => ({
+  title: resources[era()][2],
+  category: "Stockpile",
+  text:
+    resources[era()][0] +
+    " pays for recruits. Use " +
+    resources[era()][1] +
+    " for buildings and upgrades. Plant seeds to replenish building resources.",
+  stats: [
+    [resources[era()][0], food],
+    [resources[era()][1], wood],
+    ["Seeds", seeds],
+  ],
+}));
 function hud() {
   html(
     "#stock",
@@ -1093,7 +1287,9 @@ function hud() {
   const u = sel[0],
     portrait = building
       ? building === camp
-        ? "house3"
+        ? era()
+          ? "era" + era() + "house0"
+          : "house3"
         : building === lodge
           ? "house0"
           : "house" + houses.indexOf(building.name)
@@ -1163,7 +1359,8 @@ function hud() {
                 houses[stage + planet] +
                 " • " +
                 Math.min(wood, 40) +
-                "/40 wood"
+                "/40 " +
+                resources[era()][1]
               : stage === 1 && boss.hp
                 ? "Hunt the northern mammoth"
                 : stage === 3
@@ -1205,8 +1402,8 @@ function hud() {
       hover.type === "wood"
         ? hover.growth < 1
           ? "Growing " + Math.floor(hover.growth * 100) + "%"
-          : "Wood • " + hover.wood
-        : "Gather fruit",
+          : resources[era()][1] + " • " + hover.wood
+        : "Gather " + resources[era()][0],
     );
   units.forEach((u) => {
     u.ring.visible = sel.includes(u);
@@ -1222,7 +1419,11 @@ function hud() {
     ctx.fill();
   }
   dot(new V(), "#edcd82", 85);
-  dot(new V(), planet ? "#b988c8" : "#96bb59", 80);
+  dot(
+    new V(),
+    ["#96bb59", "#be8a45", "#68ab78", "#576ed1", "#b988c8"][era()],
+    80,
+  );
   nodes.forEach((n) => dot(n.p, n.type === "wood" ? "#36774a" : "#fc9930", 3));
   if (boss.hp) dot(boss.p, "#c62826", 5);
   dot(new V(), "#72492a", 6);
@@ -1247,6 +1448,12 @@ let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.25, (now - last) / 1000);
   last = now;
+  if (transition.active) {
+    transition.frame(now);
+    requestAnimationFrame(frame);
+    return;
+  }
+  refreshTip();
   let held = (a, b) => +(!!keys[a] || !!keys[b]);
   let turn = Number(!!keys.x) - Number(!!keys.z),
     tilt = Number(!!keys.r) - Number(!!keys.f);

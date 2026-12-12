@@ -429,10 +429,9 @@ footer {
   display: grid;
   width: clamp(min(100%, 320px), 96vw, 1240px);
   margin-inline: auto;
-  grid-template-columns: calc(var(--hud) - 29px) calc(var(--hud) - 33px) minmax(
-      158px,
-      1fr
-    ) minmax(248px, 1.75fr) minmax(150px, 0.86fr);
+  grid-template-columns:
+    calc(var(--hud) - 29px) calc(var(--hud) - 33px) minmax(158px, 1fr)
+    minmax(248px, 1.75fr) minmax(150px, 0.86fr);
   gap: 15px;
   align-items: stretch;
   padding: 10px 18px 9px;
@@ -602,10 +601,9 @@ footer:after {
 
   footer {
     width: 100%;
-    grid-template-columns: calc(var(--hud) - 29px) minmax(135px, 1fr) minmax(
-        225px,
-        1.8fr
-      ) minmax(130px, 1fr);
+    grid-template-columns:
+      calc(var(--hud) - 29px) minmax(135px, 1fr) minmax(225px, 1.8fr)
+      minmax(130px, 1fr);
     gap: 9px;
   }
   #stock b {
@@ -798,4 +796,174 @@ header {
   #actions small {
     font-size: 9px;
   }
+}
+#lore {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  width: min(322px, 96vw);
+  max-height: 96vh;
+  padding: 16px;
+  color: #faf1ce;
+  background:
+    radial-gradient(ellipse at top left, #30524e, transparent 61%),
+    linear-gradient(140deg, #192e30, #0c141b);
+  border: 3px ridge #e5ad5c;
+  box-shadow:
+    0 0 0 2px #20130b,
+    inset 0 0 0 3px #151716,
+    inset 0 0 0 4px #956939,
+    inset 0 0 26px #0008,
+    0 9px 22px #0009;
+  text-shadow: 0 2px 2px #000;
+  font:
+    15px/1.35 Georgia,
+    serif;
+  animation: tipIn 0.13s ease-out;
+}
+@keyframes tipIn {
+  from {
+    opacity: 0.2;
+    transform: translateY(4px);
+  }
+}
+#lore::before,
+#lore::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  background: #4edbba;
+  box-shadow: 0 0 6px #6dffd2;
+  border: 2px outset #edb668;
+  transform: rotate(45deg);
+}
+#lore::before {
+  left: -4px;
+}
+#lore::after {
+  right: -4px;
+}
+.crest,
+.terms,
+.traits {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.crest img {
+  width: 58px;
+  background: radial-gradient(#826233, #201617);
+  border: 3px ridge #d7a965;
+}
+.crest strong {
+  font: bold 24px Georgia;
+  color: #ffe29c;
+}
+.crest small {
+  color: #86e4cc;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+#lore p {
+  margin: 12px 0 5px;
+}
+.traits,
+.terms {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid #a98346;
+  justify-content: space-between;
+  color: #dfca9d;
+  font: bold 13px Georgia;
+}
+.traits div {
+  text-align: center;
+  flex: 1;
+}
+.traits em {
+  display: block;
+  color: #8ce0c4;
+  font: bold 19px Georgia;
+}
+.terms {
+  color: #ffdb83;
+}
+.terms img {
+  width: 22px;
+}
+.terms strong {
+  color: #9ae5b1;
+}
+.terms .missing {
+  color: #ffab89;
+}
+@media (max-height: 440px) {
+  #lore {
+    font-size: 13px;
+    padding: 10px;
+  }
+  .crest img {
+    width: 38px;
+  }
+  .crest strong {
+    font-size: 18px;
+  }
+  .traits,
+  .terms {
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+}
+.evolving > :not(#world, #ascension) {
+  visibility: hidden;
+}
+#ascension {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    transparent 25%,
+    #070c2188 80%,
+    #030311ed
+  );
+  text-align: center;
+}
+#ascension section {
+  position: absolute;
+  bottom: 5%;
+  width: 100%;
+  text-shadow:
+    0 3px 10px #040710,
+    0 0 22px #07091c;
+}
+#ascension small {
+  letter-spacing: 5px;
+  font: bold clamp(11px, 2vh, 18px) Georgia;
+  text-transform: uppercase;
+  color: #82f4ea;
+}
+#ascension h1 {
+  font: bold clamp(32px, min(8vh, 10vw), 92px) Georgia;
+  color: #ffe5a6;
+  margin: 5px;
+}
+#ascension p {
+  font: bold clamp(14px, 2vh, 21px) Georgia;
+  margin: 0;
+  white-space: pre;
+}
+#ascension button {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  font-size: 14px;
+}
+.burst {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(white 14%, #fffae2 43%, #87fef3cc);
 }
