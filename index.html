@@ -20,22 +20,27 @@
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Evolve • Wild Origins</title>
-    <script type="module" crossorigin src="./assets/index-2TATTlv8.js"></script>
+    <script type="module" crossorigin src="./assets/index-BYXO8ANJ.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/geometry-BNR7Uheh.js">
     <link rel="modulepreload" crossorigin href="./assets/renderer-CykSwFsJ.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-ClVbwMhV.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-D_8laaqv.css">
   </head>
   <body>
     <header>
       <div class="panel" id="era"></div>
-      <div class="panel" id="stock"></div>
+      <div id="resources">
+        <div class="panel" id="stock"></div>
+        <div id="regional"></div>
+      </div>
       <div id="tools">
         <button id="speed">1×</button> <button id="optionsBtn">Menu</button>
         <button id="help">?</button> <button id="pause"></button>
       </div>
     </header>
-    <button id="quest" aria-label="Open current objective"></button>
-    <div id="regional"></div>
+    <div id="objective">
+      <button id="quest" aria-label="Open current objective"></button>
+      <div id="coach" hidden></div>
+    </div>
     <nav id="navigation">
       <button data-page="Globe">Globe</button
       ><button data-page="Skills">Skills</button
@@ -49,8 +54,8 @@
     <output></output>
 
     <nav id="camera" aria-label="Camera"></nav>
+    <canvas width="180" height="180" id="map"></canvas>
     <footer>
-      <canvas width="180" height="180" id="map"></canvas>
       <section id="portrait"></section>
       <section id="info">
         <div id="selection"></div>
@@ -64,7 +69,6 @@
       <button id="idle"></button><button id="logBtn">Log</button>
     </aside>
     <div id="status"></div>
-    <div id="coach" hidden></div>
     <div id="loading">Wild Origins <small>Preparing the island…</small></div>
     <dialog id="atlas">
       <div class="tabs">
