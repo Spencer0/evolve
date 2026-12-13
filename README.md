@@ -6,7 +6,7 @@ Lead four monkeys from Sunleaf Cay through five chapters on Earth and Lyra. Each
 
 ## First voyage
 
-1. Select workers and click trees. Collect 40 wood and place the Workshop on open ground near camp.
+1. Select workers and click trees. Collect 250 wood and place the Workshop on open ground near camp. Expect to strip much of the starter island before the first voyage.
 2. Click Flint or Vine to locate a deposit, then click the crystals with workers selected. Each deposit supports up to three gatherers.
 3. Research Knotted rope in Skills. Open the Journal, locate the Outrigger, then send workers to the shipyard. Sail from the Globe once the hull is complete.
 4. Build a Research hall in Industry. Queue Insight or choose Maintain to keep a target quantity in stock. Assign up to three workers per building. Field orders take them off shift.

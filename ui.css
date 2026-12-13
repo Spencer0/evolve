@@ -1,0 +1,6 @@
+/* The earlier sheets style dialogs, tooltips and cinematics. They sit in a
+   lower cascade layer so hud.css defines the field interface outright. */
+@import "./style.css" layer(legacy);
+@import "./voyage.css" layer(legacy);
+@import "./expedition.css" layer(legacy);
+@import "./hud.css";

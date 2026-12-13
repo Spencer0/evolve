@@ -4,35 +4,35 @@ export const facilities = [
   [
     "Cookhouse",
     0,
-    60,
+    300,
     "Prepare meals for the whole party. Use a finished meal from Stores.",
     "food",
   ],
   [
     "Research hall",
     0,
-    85,
+    400,
     "Staff the hall to produce insight for advanced skills.",
     "compass",
   ],
   [
     "Rune forge",
     0,
-    105,
+    500,
     "Create enchanted equipment. Fit items to individual units in Gear.",
     "training",
   ],
   [
     "Foundry",
     1,
-    135,
+    650,
     "Refine ingots and weave advanced materials for higher-tier recipes.",
     "wood",
   ],
   [
     "Conservatory",
     2,
-    180,
+    850,
     "Grow cultures and convert spare food into rare supplies.",
     "seed",
   ],
@@ -111,6 +111,10 @@ export const recipes = [
   [2, 0, "swift", 1, 20, { wood: 35, b: 10 }],
   [2, 2, "ward", 1, 28, { ingot: 2, silk: 1, ink: 1 }],
 ];
+// Recipes draw heavily on basic supplies so kitchens and forges compete with
+// construction for the island's harvest.
+for (const r of recipes)
+  for (const k of ["food", "wood"]) if (r[5][k]) r[5][k] *= 3;
 export function makeProduction() {
   return {
     inventory: {},

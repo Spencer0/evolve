@@ -1,0 +1,890 @@
+/* Field interface. Unlayered, so it overrides the legacy sheets imported in
+   ui.css. The screen stays mostly world: a slim resource bar, one objective
+   card, a dock of large menu tiles, and a command card that appears only for
+   the current selection. */
+:root {
+  --ink: #fff4d6;
+  --muted: #d9c7a0;
+  --gold: #e3b664;
+  --glass: #0f1f1fe6;
+  --glass-2: #1a2e2cf0;
+  --edge: 2px solid #c99a55;
+  --radius: 16px;
+  --shadow: 0 6px 18px #0009;
+  --tile: 108px;
+  --type: 19px;
+}
+@media (min-width: 1500px) and (min-height: 850px) {
+  :root {
+    --tile: 128px;
+    --type: 21px;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  font-family: Georgia, serif;
+  color: var(--ink);
+}
+
+/* Shared surface for field panels. */
+header > *,
+#stock,
+#objective > *,
+#navigation button,
+#camera button,
+#ribbon button,
+#status,
+output,
+footer,
+#map {
+  background: var(--glass);
+  border: var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  text-shadow: 0 2px 2px #000a;
+}
+:is(header, #objective, #navigation, #camera, #ribbon, footer) button {
+  font: bold var(--type) Georgia, serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+:is(header, #navigation, #camera, #ribbon, footer) button:hover {
+  filter: brightness(1.18);
+  transform: translateY(-2px);
+}
+:is(header, #navigation, #camera, #ribbon, footer) button:active {
+  transform: translateY(1px);
+}
+
+/* Top bar */
+header {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  pointer-events: none;
+  z-index: 3;
+}
+header > * {
+  pointer-events: auto;
+}
+#era {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 18px 8px 10px;
+  font: bold 22px Georgia;
+  white-space: nowrap;
+}
+#era i {
+  float: none;
+  margin: 0;
+  font-size: 0;
+}
+#era i img {
+  width: 44px;
+  height: 44px;
+}
+#era small {
+  display: block;
+  font: bold 13px Georgia;
+  letter-spacing: 2px;
+  color: #8de3c8;
+}
+#resources {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+#stock {
+  position: static;
+  transform: none;
+  max-width: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  font: bold 24px Georgia;
+  white-space: nowrap;
+}
+#stock b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 10px;
+  font-weight: bold;
+}
+#stock img {
+  width: 38px;
+}
+#stock em {
+  font: bold 15px Georgia;
+  font-style: normal;
+  color: #8fe9ac;
+}
+#regional {
+  position: static;
+  display: flex;
+  gap: 8px;
+  transform: none;
+  max-width: none;
+}
+#regional:empty,
+#regional:not(:has(button:not([hidden]))) {
+  display: none;
+}
+#regional button {
+  flex: none;
+  padding: 6px 16px;
+  font: bold 19px Georgia;
+  background: var(--glass);
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+#tools {
+  display: flex;
+  gap: 8px;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+#tools button {
+  min-width: 52px;
+  height: 52px;
+  padding: 0 14px;
+  font-size: 19px;
+  background: var(--glass);
+  border: var(--edge);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  display: grid;
+  place-items: center;
+}
+
+/* Objective card with the guide as its second line */
+#objective {
+  position: absolute;
+  top: 96px;
+  left: 16px;
+  width: min(380px, 40vw);
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+#quest {
+  position: static;
+  display: block;
+  width: 100%;
+  max-width: none;
+  padding: 14px 18px;
+  text-align: left;
+  font: bold 22px/1.25 Georgia;
+  border-left: 6px solid #ffcf65;
+}
+#quest small {
+  display: block;
+  margin-bottom: 4px;
+  font: bold 14px Georgia;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #8de3c8;
+}
+#coach {
+  position: static;
+  display: block;
+  width: auto;
+  margin: -6px 10px 0;
+  padding: 14px 16px 12px;
+  font: 18px/1.35 Georgia;
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  border-left: none;
+  background: var(--glass-2);
+  color: #e7f6e8;
+  pointer-events: none;
+}
+
+/* Menu dock: large labelled tiles, shown as each system unlocks */
+#navigation {
+  position: absolute;
+  top: 96px;
+  right: 16px;
+  left: auto;
+  width: auto;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 2;
+}
+#navigation button {
+  width: 104px;
+  padding: 58px 6px 10px;
+  font-size: 18px;
+  background-repeat: no-repeat;
+  background-position: center 10px;
+  background-size: 42px;
+  background-color: #0f1f1fe6;
+  text-align: center;
+}
+#navigation [data-page="Globe"] {
+  background-image: url(/icons/compass.svg);
+}
+#navigation [data-page="Skills"] {
+  background-image: url(/icons/sun.svg);
+}
+#navigation [data-page="Journal"] {
+  background-image: url(/icons/flag.svg);
+}
+#navigation [data-page="Industry"] {
+  background-image: url(/icons/house0.png);
+}
+#navigation [data-page="Gear"] {
+  background-image: url(/icons/training.svg);
+}
+#navigation #power {
+  position: static;
+  padding: 14px 6px;
+  font-size: 17px;
+  background: linear-gradient(#3f8d5d, #1d4b36);
+  border-color: #9ff2b8;
+  white-space: normal;
+}
+
+/* Camera buttons are optional on desktop: keep them small and quiet. */
+#camera {
+  position: absolute;
+  left: 16px;
+  right: auto;
+  top: auto;
+  bottom: 228px;
+  transform: none;
+  display: flex;
+  gap: 6px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+  z-index: 2;
+}
+#camera:hover,
+#camera:focus-within {
+  opacity: 1;
+}
+#camera button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #ffe3a6;
+}
+
+/* Minimap */
+#map {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 196px;
+  height: 196px;
+  border-radius: 50%;
+  border: 4px solid #c99a55;
+  background: #123237;
+  z-index: 2;
+}
+
+/* Command card: centered, sized to its contents */
+footer {
+  position: absolute;
+  left: 228px;
+  right: auto;
+  bottom: 16px;
+  transform: none;
+  width: auto;
+  max-width: calc(100vw - 244px);
+  height: auto;
+  margin: 0;
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 14px;
+  padding: 12px;
+  grid-template-columns: none;
+  pointer-events: auto;
+  z-index: 2;
+}
+footer::before,
+footer::after {
+  display: none;
+}
+#portrait,
+#info,
+#shop,
+#actions {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+  padding: 0;
+}
+#portrait {
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  align-self: center;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at bottom, #b38442, #4d3420 70%);
+  overflow: hidden;
+}
+#portrait img {
+  width: 96%;
+  height: 96%;
+  max-height: none;
+  object-fit: contain;
+}
+#info {
+  flex: 0 0 auto;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+}
+#selection {
+  display: block;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: bold 26px/1.15 Georgia;
+  color: #ffe1a2;
+}
+#selection small {
+  font: bold 13px Georgia;
+  letter-spacing: 2px;
+  color: #8de3c8;
+}
+#details {
+  font: 18px/1.35 Georgia;
+  color: #e9efd6;
+}
+#details .bar {
+  width: 100%;
+  height: 12px;
+  margin: 8px 0 4px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #081010;
+  border: 1px solid #6d6a4b;
+}
+#details .state {
+  margin-top: 4px;
+  color: #ffd38a;
+  font-weight: normal;
+}
+/* Nothing selected: show only the shortcut tiles. */
+.unselected footer :is(#portrait, #info) {
+  display: none;
+}
+
+/* Command tiles. Purchases and orders share one row of large buttons. */
+#shop {
+  container-type: normal;
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Orders: compact two-row grid of wide buttons with the icon on the left. */
+#actions {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, calc((var(--tile) - 6px) / 2));
+  grid-template-columns: none;
+  grid-auto-columns: calc(var(--tile) * 1.45);
+  align-content: center;
+  gap: 6px;
+}
+#shop:empty {
+  display: none;
+}
+#shop::before {
+  display: none;
+}
+:is(#shop, #actions) button,
+#actions button:only-child {
+  position: relative;
+  flex: none;
+  width: var(--tile);
+  height: var(--tile);
+  min-width: 0;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  grid-area: auto;
+  grid-row: auto;
+  font: bold var(--type)/1.05 Georgia;
+  color: var(--ink);
+  border: 2px solid #8e6a3c;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 28%, #36514c, #13201f 75%);
+  box-shadow: inset 0 0 0 1px #0007, 0 3px 8px #0008;
+}
+#shop button {
+  width: calc(var(--tile) * 1.15);
+  border-color: #c99a55;
+  background: radial-gradient(circle at 50% 28%, #6a5232, #1e1610 78%);
+}
+:is(#shop, #actions) button:hover {
+  border-color: #ffe08f;
+}
+html body #actions button,
+html body #actions button:only-child {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template: auto auto / auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  justify-items: start;
+  align-content: center;
+  padding: 2px 10px;
+  text-align: left;
+  font-size: calc(var(--type) - 1px);
+  border-radius: 12px;
+  grid-area: auto;
+}
+#actions button i img,
+html body #actions button:only-child i img {
+  grid-row: span 2;
+  height: calc(var(--tile) * 0.3);
+}
+#actions button small {
+  grid-column: 2;
+  font-size: 13px;
+}
+:is(#shop, #actions) i {
+  display: contents;
+  float: none;
+}
+:is(#shop, #actions) i img,
+#actions button:only-child i img {
+  width: auto;
+  height: calc(var(--tile) * 0.42);
+  margin: 0;
+}
+:is(#shop, #actions) small {
+  display: block;
+  min-height: 0;
+  font: bold 15px/1.1 Georgia;
+  letter-spacing: 0;
+  color: #ffd98a;
+  white-space: nowrap;
+}
+:is(#shop, #actions) small img {
+  width: 18px;
+  height: auto;
+}
+:is(#shop, #actions) span {
+  display: none;
+}
+:is(#shop, #actions) button.active {
+  background: #2f6f55;
+  box-shadow: 0 0 0 3px #ffe08f;
+}
+:is(#shop, #actions) button:disabled {
+  filter: grayscale(0.7);
+  opacity: 0.6;
+  transform: none;
+  cursor: default;
+}
+#shop button[data-command="Evolve"],
+#shop button[data-command="Launch"] {
+  background: linear-gradient(#59a74b, #236648);
+}
+:is(#actions, #shop) button:hover::before {
+  content: attr(data-hotkey);
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  font-size: 13px;
+  color: #ffda67;
+}
+
+/* Idle / log, alerts and toasts */
+#ribbon {
+  position: absolute;
+  left: 16px;
+  bottom: 272px;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  z-index: 2;
+}
+#ribbon button {
+  padding: 10px 14px;
+  font-size: 18px;
+}
+#ribbon button:disabled {
+  opacity: 0.5;
+}
+#status {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  max-width: 300px;
+  padding: 10px 14px;
+  font: 17px/1.35 Georgia;
+  pointer-events: none;
+  z-index: 2;
+}
+#status:empty {
+  display: none;
+}
+output {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--tile) + 60px);
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  font: bold 20px Georgia;
+  white-space: nowrap;
+  z-index: 3;
+}
+output:empty {
+  display: none;
+}
+
+/* World labels and tooltips */
+#marks span {
+  font: bold 16px Georgia;
+  padding: 5px 12px;
+  border-radius: 10px;
+}
+#gains span {
+  font-size: 24px;
+}
+#lore {
+  width: min(400px, 96vw);
+  font-size: 18px;
+  padding: 18px 20px;
+  border-radius: 14px;
+}
+#lore .crest strong {
+  font-size: 28px;
+}
+#lore .crest small {
+  font-size: 13px;
+}
+#lore :is(.traits, .terms) {
+  font-size: 16px;
+}
+#lore .traits em {
+  font-size: 22px;
+}
+
+/* Management screens */
+#atlas {
+  width: min(1280px, 97vw);
+  font-size: 21px;
+  border-radius: 18px;
+}
+#atlas button {
+  font-size: 20px;
+}
+#atlasTitle,
+#atlas h2 {
+  font-size: 30px;
+}
+#atlas h3 {
+  font-size: 24px;
+}
+#atlas small {
+  font-size: 16px;
+}
+#wallet b {
+  font-size: 20px;
+}
+#atlas p {
+  font-size: 20px;
+}
+#atlas .research {
+  font-size: 19px;
+}
+#atlas .research strong,
+#atlas .recipe strong {
+  font-size: 23px;
+}
+#atlas .research div {
+  font-size: 18px;
+}
+#atlas .recipe p,
+#atlasBody .recipe div,
+#atlasBody .recipe button {
+  font-size: 19px;
+}
+#atlas .factory .port div {
+  font-size: 17px;
+}
+#atlas :is(.party, .queue, .legacy) button {
+  font-size: 19px;
+}
+#atlas .milestones b {
+  font-size: 18px;
+}
+#atlas :is(input, select) {
+  font-size: 19px;
+}
+
+/* Title, settings and help */
+#book {
+  width: min(640px, 95vw);
+  font-size: 20px;
+  border-radius: 18px;
+}
+#book button {
+  font-size: 19px;
+}
+#book small {
+  font-size: 15px;
+}
+
+/* Optional larger text setting */
+body.large {
+  --type: 22px;
+  --tile: 128px;
+}
+body.large :is(#atlas, #book) {
+  font-size: 24px;
+}
+body.large :is(#atlas, #book) :is(p, button),
+body.large #details,
+body.large #coach {
+  font-size: 22px;
+}
+body.large #quest {
+  font-size: 25px;
+}
+
+/* Medium screens: narrower card and dock */
+@media (max-width: 1250px) {
+  :root {
+    --tile: 92px;
+    --type: 17px;
+  }
+  #info {
+    width: 180px;
+  }
+  #selection {
+    font-size: 22px;
+  }
+  #details {
+    font-size: 16px;
+  }
+  #stock {
+    font-size: 21px;
+  }
+  #stock em {
+    display: none;
+  }
+  #map {
+    width: 160px;
+    height: 160px;
+  }
+  #ribbon {
+    bottom: 234px;
+  }
+  #camera {
+    bottom: 190px;
+  }
+  footer {
+    left: 190px;
+    max-width: calc(100vw - 206px);
+  }
+  #navigation button {
+    width: 92px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 1040px) {
+  #portrait {
+    display: none;
+  }
+  #era small {
+    display: none;
+  }
+  #era {
+    font-size: 18px;
+  }
+}
+
+/* Phones and small tablets */
+@media (max-width: 760px) {
+  :root {
+    --tile: 70px;
+    --type: 13px;
+  }
+  header {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #era {
+    order: 1;
+    padding: 4px 10px 4px 6px;
+    font-size: 15px;
+  }
+  #era i img {
+    width: 30px;
+    height: 30px;
+  }
+  #tools {
+    order: 2;
+    gap: 4px;
+  }
+  #tools button {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  #resources {
+    order: 3;
+    flex-basis: 100%;
+  }
+  #stock {
+    font-size: 16px;
+    padding: 4px 8px;
+  }
+  #stock b {
+    margin: 0 5px;
+  }
+  #stock img {
+    width: 24px;
+  }
+  #regional button {
+    font-size: 13px;
+    padding: 3px 10px;
+  }
+  #objective {
+    top: 128px;
+    left: 8px;
+    width: min(250px, 62vw);
+  }
+  #quest {
+    font-size: 15px;
+    padding: 8px 12px;
+  }
+  #quest small {
+    font-size: 11px;
+  }
+  #coach {
+    font-size: 14px;
+    padding: 10px 10px 8px;
+  }
+  #navigation {
+    top: 128px;
+    right: 8px;
+    gap: 6px;
+  }
+  #navigation button {
+    width: 68px;
+    padding: 38px 2px 6px;
+    font-size: 12px;
+    background-size: 28px;
+    background-position: center 6px;
+  }
+  #camera {
+    display: none;
+  }
+  #map {
+    width: 96px;
+    height: 96px;
+    left: 8px;
+    bottom: calc(var(--tile) + 34px);
+    border-width: 3px;
+  }
+  #ribbon {
+    left: 112px;
+    bottom: calc(var(--tile) + 34px);
+    flex-direction: row;
+  }
+  #ribbon button {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  #status {
+    right: 8px;
+    bottom: calc(var(--tile) + 34px);
+    max-width: 45vw;
+    font-size: 13px;
+  }
+  footer {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: none;
+    padding: 6px;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  #info {
+    display: none;
+  }
+  #shop button {
+    width: var(--tile);
+  }
+  #actions {
+    grid-auto-columns: calc(var(--tile) * 1.3);
+  }
+  #actions button i img {
+    display: none;
+  }
+  :is(#shop, #actions) small {
+    font-size: 11px;
+  }
+  output {
+    bottom: calc(var(--tile) + 140px);
+    font-size: 15px;
+    white-space: normal;
+    max-width: 90vw;
+  }
+  #marks span {
+    font-size: 13px;
+  }
+  #atlas,
+  #atlas p {
+    font-size: 18px;
+  }
+  #atlas button {
+    font-size: 17px;
+  }
+  #atlasTitle,
+  #atlas h2 {
+    font-size: 24px;
+  }
+}

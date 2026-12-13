@@ -44,7 +44,8 @@ export const roles = (a, h) => [
   "Mender",
   specialists[a],
 ];
-export const prices = [15, 25, 35, 35, 45, 50, 70];
+// Food cost per recruit. Heroes are a major investment.
+export const prices = [60, 110, 300, 300, 200, 220, 320];
 export const dropNames = [
   "Sunstone",
   "Tide heart",

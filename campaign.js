@@ -378,6 +378,12 @@ export const prerequisites = [
   [7, 1],
   [2, 5, 8],
 ];
+// Pacing. Basic supplies (food and building material) cost several times what
+// a single trip returns, so a chapter spends most of the starter island's
+// forests and groves. Regional goods cost double the original amounts.
+export const PACE = 5;
+export const paced = (n) => Math.round((n * PACE) / 5) * 5;
+export const pace = (fee) => fee.map((n, i) => (i < 2 ? paced(n) : n * 2));
 export function skills(a) {
   return [...names[a], chapters[a].final].map((name, i) => {
     let tier = i % 3,
@@ -389,7 +395,7 @@ export function skills(a) {
     if (i === 9) fee.splice(0, 5, 180, 160, 40, 40, 55);
     return {
       name,
-      fee,
+      fee: pace(fee),
       needs: prerequisites[i],
       effect:
         i === 9
@@ -433,6 +439,9 @@ export const stationNames = {
   sync: "Pylon",
 };
 export function jobFee(a, port, i) {
+  return pace(baseJobFee(a, port, i));
+}
+function baseJobFee(a, port, i) {
   if (port === 0) return [50 + a * 10, 95 + a * 15, 24 + a * 3, 24 + a * 3, 0];
   const type = chapters[a].places[port][3];
   if (type === "salvage") return [0, 0, 0, 0, 0];
@@ -467,7 +476,7 @@ export const legacies = [
     ],
     [
       "Trade winds",
-      "Each newly secured port awards 160 extra food and 10 local supplies.",
+      "Each newly secured port awards 240 extra food and 10 local supplies.",
     ],
     ["Village life", "Four additional housing spaces."],
   ],

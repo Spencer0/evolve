@@ -39,9 +39,7 @@ import { globe } from "./globe";
 import { tip as bindTip, hideTip, refreshTip } from "./tips";
 import { transition } from "./transition";
 import { outline } from "./outline";
-import "./style.css";
-import "./voyage.css";
-import "./expedition.css";
+import "./ui.css";
 import * as T from "three";
 import {
   scene,
@@ -602,16 +600,15 @@ function factoryPage() {
  ${facilities.map(([name, age, cost], j) => (age <= era() ? `<button data-mill="${j}" class="port ${j === i ? "chosen" : ""}">${picture(facilities[j][4])} ${name}<div>${hasMill(j) ? millStatus(j) : cost + " " + labels()[1]}</div></button>` : "")).join("")}
  <h3>Stores</h3><div class="inventory">${inventory || "No finished goods yet"}</div>
  ${["stew", "roast", "tea", "ration"].map((k) => (stock(k) || buff(k) ? `<button class="port" data-eat="${k}" ${!stock(k) || buff(k) ? "disabled" : ""}>${buff(k) ? Math.ceil(prod().buffs[k]) + "s" : "Serve"} · ${items[k][0]}</button>` : "")).join("")}
- </section><section><small>Production</small><h2>${millName(i)}</h2><p>${facilities[i][3]}</p>
+ </section><section><small>Production</small><h2>${millName(i)}</h2>
  ${
    !built
-     ? `<button id="plan" ${site || pending() || wood < facilities[i][2] ? "disabled" : ""}>${site ? "Under construction" : pending() ? "Finish construction first" : "Place • " + facilities[i][2] + " " + labels()[1]}</button>
- <p>Assign available workers automatically when you place the foundation. Production buildings move with your caravan, including on Lyra.</p>`
+     ? `<button id="plan" ${site || pending() || wood < facilities[i][2] ? "disabled" : ""}>${site ? "Under construction" : pending() ? "Finish construction first" : "Place • " + facilities[i][2] + " " + labels()[1]}</button>`
      : `<div class="staff"><button id="less" ${!staff.length ? "disabled" : ""}>−</button> ${staff.length} / 3 workers <button id="more" ${staff.length >= 3 ? "disabled" : ""}>+</button> <button id="locateMill">Locate</button></div>
  <details><summary>Choose workers · ${staff.map((u) => "#" + (units.indexOf(u) + 1)).join(", ") || "Unstaffed"}</summary><div class="staff">${roster}</div></details>
- ${i === 1 && run.researchWork != null ? '<p class="here">Chapter research has priority. Other orders resume when it finishes.</p>' : ""}
- <p>${millStatus(i)} • ${m.queue.length} queued. Orders start when a worker and all inputs are available. Issuing field orders takes workers off shift.</p>
- <div class="staff"><button id="millRank" ${(m.rank || 0) >= era() + 1 || wood < 55 + era() * 25 ? "disabled" : ""}>${(m.rank || 0) > era() ? "Rank " + m.rank + " · Fully upgraded this age" : "Upgrade to rank " + ((m.rank || 0) + 1) + " · +25% speed for " + (55 + era() * 25) + " " + labels()[1]}</button>${i === 0 ? '<button id="serve" class="' + (prod().autoServe ? "chosen" : "") + '">Auto-serve ' + (prod().autoServe ? "on" : "off") + "</button>" : ""}</div>
+ ${i === 1 && run.researchWork != null ? '<p class="here">Chapter research in progress</p>' : ""}
+ <p>${millStatus(i)} • ${m.queue.length} queued</p>
+ <div class="staff"><button id="millRank" ${(m.rank || 0) >= era() + 1 || wood < millRankPrice() ? "disabled" : ""}>${(m.rank || 0) > era() ? "Rank " + m.rank + " · Max" : "Rank " + ((m.rank || 0) + 1) + " · +25% speed · " + millRankPrice() + " " + labels()[1]}</button>${i === 0 ? '<button id="serve" class="' + (prod().autoServe ? "chosen" : "") + '">Auto-serve ' + (prod().autoServe ? "on" : "off") + "</button>" : ""}</div>
  <div class="queue">${m.queue.map((id, j) => `<button data-remove="${j}">${items[recipes[id][2]][0]} ×</button>`).join("")}</div>
  ${m.repeat != null ? `<p>Maintain ${items[recipes[m.repeat][2]][0]} <input id="limit" type="number" min="1" max="999" aria-label="Stock target" value="${m.limit}"></p>` : ""}
  ${recipes
@@ -668,7 +665,7 @@ function factoryPage() {
     };
   click("#serve", () => (prod().autoServe = !prod().autoServe));
   click("#millRank", () => {
-    if ((m.rank || 0) <= era() && cost(0, 55 + era() * 25)) {
+    if ((m.rank || 0) <= era() && cost(0, millRankPrice())) {
       m.rank = (m.rank || 0) + 1;
       menu();
       saveGame();
@@ -1164,9 +1161,9 @@ function checkRegion() {
     return;
   run.done.push(run.port);
   menu();
-  food += legacy(0, 1) ? 215 : 55;
+  food += legacy(0, 1) ? 400 : 160;
   if (legacy(0, 1)) run.stores[0] += 10;
-  wood += 55;
+  wood += 160;
   (run.outposts ??= []).push(outpostId(run.port));
   say(
     place()[0] +
@@ -1803,7 +1800,7 @@ function drawPage() {
       const fee = 20 + era() * 10;
       let route = "coast";
       $("#portInfo").innerHTML =
-        `<p>${dest[4]}</p>${!lock && i !== run.port ? `<p>${rough ? "Storm front" : "Clear skies"} · ${run.done.includes(i) ? "Trade post" : tradeName(outpostId(i)) + " contract"}</p><select id="route"><option value="coast">Coastal passage · free</option><option value="open" ${food < fee ? "disabled" : ""}>Open sea · ${fee} ${labels()[0]} · ${rough ? "storm salvage +35 material" : "drift cache +12 local goods"}</option></select>` : ""}<button id="go" ${lock ? "disabled" : ""}>${lock || (i === run.port ? "Return to field" : "Sail to " + dest[0])}</button>`;
+        `<p>${stationNames[dest[3]]}${dest[5] ? " · " + dest[5] : ""}</p>${!lock && i !== run.port ? `<p>${rough ? "Storm front" : "Clear skies"} · ${run.done.includes(i) ? "Trade post" : tradeName(outpostId(i)) + " contract"}</p><select id="route"><option value="coast">Coastal passage · free</option><option value="open" ${food < fee ? "disabled" : ""}>Open sea · ${fee} ${labels()[0]} · ${rough ? "storm salvage +35 material" : "drift cache +12 local goods"}</option></select>` : ""}<button id="go" ${lock ? "disabled" : ""}>${lock || (i === run.port ? "Return to field" : "Sail to " + dest[0])}</button>`;
       $("#go").onclick = () => {
         if (i === run.port) return atlas.close();
         if (travelLock(i)) return;
@@ -1880,23 +1877,20 @@ function drawPage() {
             : "Select camp to advance.";
     else if (run.researchWork != null)
       next =
-        "Return to the field to continue research. Up to three workers can help.";
+        "Research in progress";
     else {
       const seconds = Math.ceil(
         projectCost() / productionRate(prod().mills[1], 1),
       );
       next =
-        "Research takes " +
-        seconds +
-        "s with one worker and pauses other hall orders. You can sail while the crew works.";
+        "Research takes " + seconds + "s with one worker.";
     }
     contents.innerHTML = `<section class="evolution">
       <div class="projectTitle">${picture(portrait)}<div><small>${planet ? "Final chapter" : "Next age"}</small><h2>${destination()}</h2></div>
       <button id="hallShortcut">Research hall</button></div>
       <div class="milestones">${steps.map(({ label, met }) => `<b class="${met ? "met" : ""}">${label}</b>`).join("")}</div>
       <p>${next}</p>
-      ${!a && !baskets && !training ? "<p>Buy Baskets at camp or Training at the guard lodge.</p>" : ""}
-      ${requiredPorts() >= 4 ? skill(9) : `<p>Produce Insight at the hall. Start ${c.final} after four ports and finish all five to advance.</p>`}
+      ${requiredPorts() >= 4 ? skill(9) : ""}
     </section>${heritage}${inherited ? "<details><summary>Inherited legacies</summary>" + inherited + "</details>" : ""}
     <div class="paths">${["Industry", "Survival", "Navigation"].map((name, i) => `<section><h3>${name}${learned(i * 3 + 2) ? " · Mastered" : ""}</h3>${[0, 1, 2].map((j) => skill(i * 3 + j)).join("")}</section>`).join("")}</div>`;
     $("#hallShortcut").onclick = showHall;
@@ -1921,25 +1915,22 @@ function drawPage() {
   } else {
     const count = run.log.length * 5 + requiredPorts();
     contents.innerHTML = `<div class="journal"><section><small>CHAPTER ${a + 1} / 5 · ${timeLabel(run.elapsed)} PLAYED</small>
- <h2>${won ? "Two worlds united" : place()[0]}</h2><p>${won ? "Your people have established a living network across Earth and Lyra." : place()[4]}</p>
- <p>${instructions[mission()]}</p><h3>Field orders</h3>
+ <h2>${won ? "Two worlds united" : place()[0]}</h2><p>${won ? "Earth and Lyra are united." : instructions[mission()]}</p><h3>Field orders</h3>
  ${jobs.map((t, i) => `<button class="task" data-job="${i}">${t.label} · ${t.done ? "Complete" : t.progress >= 1 ? "Escort" : Math.floor(t.progress * 100) + "%"}<div>${state.paid[i] ? "Supplied" : feeText(t.fee)}</div></button>`).join("")}
- ${place()[5] ? `<button id="hunt" class="task">${enemy()} · ${boss.hp ? Math.ceil(boss.hp) + " HP" : "Defeated"}<div>Finish the field orders before attacking. Retreat from the red ring.</div></button>` : ""}
- <p>Click an order to locate it. Send workers by clicking its numbered marker. Up to three builders contribute at once.</p></section>
+ ${place()[5] ? `<button id="hunt" class="task">${enemy()} · ${boss.hp ? Math.ceil(boss.hp) + " HP" : "Defeated"}<div>Finish field orders first</div></button>` : ""}</section>
  <section><small>${count} / 25 PORTS SECURED</small><h2>Expedition log</h2>
  ${chapters.map((v, i) => `<p class="${a === i ? "here" : ""}">${i + 1}. ${v.name} · ${i < a ? "Complete" : a === i ? requiredPorts() + "/5" : "Locked"}</p>`).join("")}
- <h3>Supplies</h3><p>Choose gatherers, then click a resource here to locate it on the field. Click the deposit to collect it. Each deposit supports three gatherers.</p>
+ <h3>Supplies</h3>
  ${chapter()
    .goods.map(
      (n, i) =>
        `<button class="locate" data-mine="${i}" style="color:${colors[i]}">${n} · ${run.stores[i]} ${!run.port && i === 2 ? "(overseas)" : ""}</button>`,
    )
    .join("")}
- <p>Travel moves your tribe and camp together. Basic resources carry over. Regional supplies and research reset each chapter.</p>
- <h3>Trade posts</h3><p>Each route exchanges supplies once a minute. Contracts remain available after evolution.</p>
+ ${run.outposts?.length ? "<h3>Trade posts</h3>" : ""}
  ${(run.outposts || []).map((id) => `<button class="task" data-trade="${id}" ${(run.trades?.[id] || 0) > run.elapsed || stock(contract(id).cost) < contract(id).fee ? "disabled" : ""}>${tradeName(id)} · ${contractText(id)} ${(run.trades?.[id] || 0) > run.elapsed ? Math.ceil(run.trades[id] - run.elapsed) + "s" : ""}</button>`).join("")}
- <h3>Discoveries · ${state.found?.length || 0} / ${run.port ? 4 : 3}</h3><p>Scout for supply caches, lore and friendly camps.${run.port ? " A hidden sovereign guards a Bloodleaf." : ""}</p><p>${state.found?.includes(1) ? lore[era()] : ""}</p>
- <h3>Trophies</h3><p>${(run.trophies || []).map((k) => items[k][0]).join(" · ") || "Defeat a guardian to earn a unique relic."}</p>
+ <h3>Discoveries · ${state.found?.length || 0} / ${run.port ? 4 : 3}</h3>${state.found?.includes(1) ? `<p>${lore[era()]}</p>` : ""}
+ <h3>Trophies</h3><p>${(run.trophies || []).map((k) => items[k][0]).join(" · ") || "None yet"}</p>
  <button id="restart">New campaign</button></section></div>`;
     contents.querySelectorAll("[data-job]").forEach(
       (b) =>
@@ -2020,7 +2011,7 @@ function insightCost(i) {
   return insightFee(i) + (insightFee(i) ? era() : 0);
 }
 function housingPrice() {
-  return 45 + (run.housing || 0) * 25 + era() * 10;
+  return 160 + (run.housing || 0) * 90 + era() * 40;
 }
 function speedOf(u) {
   const a = era();
@@ -2081,9 +2072,9 @@ function exploreTick(dt) {
     data.found.push(n.index);
     n.g.visible = false;
     if (n.index === 0) {
-      wood += 55;
+      wood += 150;
       run.stores[0] += 20;
-      say("Supply cache • +55 material and 20 " + labels()[2]);
+      say("Supply cache • +150 material and 20 " + labels()[2]);
     }
     if (n.index === 1) {
       addStock("insight", 2);
@@ -2184,8 +2175,12 @@ function drawField(dt) {
 
 const population = () =>
   12 + era() * 3 + (run.housing || 0) * 4 + (legacy(0, 2) ? 4 : 0);
-const houseCost = () => 40 + era() * 30;
-const evolveCost = () => [60 + era() * 55, 50 + era() * 45];
+const basketPrice = () => 150 + era() * 60;
+const trainingPrice = () => 180 + era() * 60;
+const armPrice = 40;
+const millRankPrice = () => 300 + era() * 120;
+const houseCost = () => 250 + era() * 150;
+const evolveCost = () => [500 + era() * 250, 600 + era() * 300];
 const weather = () =>
   !!run.port && Math.floor(run.elapsed / 42 + run.port) % 4 === 2;
 const unitName = (u) =>
@@ -2562,7 +2557,7 @@ function step(u, dt) {
           u.amount = Math.min(t.left, u.amount);
           t.left -= u.amount;
           if (!t.left) {
-            t.empty = specialty(t) ? 24 : 36;
+            t.empty = specialty(t) ? 30 : 120;
             t.g.scale.setScalar(0.48);
           }
         }
@@ -2940,7 +2935,7 @@ function explore() {
 function convert(from, to) {
   const candidates = sel.filter((u) => u.kind === from && !u.down);
   if (!candidates.length) return say("Resting units must recover first");
-  if (to === 1 && !cost(10 * candidates.length, 0)) return;
+  if (to === 1 && !cost(armPrice * candidates.length, 0)) return;
   for (let u of candidates) {
     if (to && u.gear?.Tool) wear(u, "Tool", null);
     u.kind = to;
@@ -2953,12 +2948,12 @@ function convert(from, to) {
 function describe(icon, title, label, fallback, paid, locked) {
   const k = roles(era(), heroes[era()]).indexOf(title);
   const priceFor = {
-    Worker: [15],
-    Guard: [25],
-    Training: [0, 30 + era() * 12],
-    Baskets: [0, 25 + era() * 12],
+    Worker: [prices[0]],
+    Guard: [prices[1]],
+    Training: [0,  trainingPrice()],
+    Baskets: [0,  basketPrice()],
     Build: [0, houseCost()],
-    Arm: [sel.filter((u) => !u.kind && !u.down).length * 10],
+    Arm: [sel.filter((u) => !u.kind && !u.down).length * armPrice],
     Plant: [0, 0, 1],
     Prospect: [0, 0, 1],
     Evolve: evolveCost(),
@@ -3004,7 +2999,7 @@ function describe(icon, title, label, fallback, paid, locked) {
         Build: `Place the ${houses[era()]} on clear ground 5–11 steps from camp. One worker takes 12 seconds. More builders finish faster.`,
         Plant: `Use a seed to grow a new deposit outside camp. Yields 48 ${resources[era()][1]} after 50 seconds.`,
         Gather: `Choose ${fallback}. Gatherers deliver supplies to camp and repeat automatically.`,
-        Arm: "Spend 10 per available worker to train guards. Disarm for free to return to work.",
+        Arm: "Train selected workers as guards. Disarm for free.",
         Assist:
           "Send selected workers to the construction site. Progress pauses when all workers leave.",
         Explore: "Patrol the coast until given another order.",
@@ -3037,7 +3032,7 @@ function describe(icon, title, label, fallback, paid, locked) {
             ? "Need a seed"
             : "";
   const footer = paid
-    ? `<span>${locked ? label : "Cost &nbsp; " + label}</span><strong class="${status && !locked ? "missing" : ""}">${locked ? "Complete" : status || "Available"}</strong>`
+    ? `<span>${locked || !/\d/.test(label) ? label : "Cost &nbsp; " + label}</span><strong class="${status && !locked ? "missing" : ""}">${locked ? "Complete" : status || "Available"}</strong>`
     : label.length === 1
       ? "Hotkey &nbsp; " + label
       : "";
@@ -3085,11 +3080,6 @@ function menu() {
       fn();
       if (mode) b.classList.add("active");
     };
-    if (panel === shop) {
-      const description = document.createElement("span");
-      description.textContent = tip;
-      b.insertBefore(description, b.lastChild);
-    }
     panel.append(b);
   }
   function target(name, msg) {
@@ -3173,12 +3163,12 @@ function menu() {
       purchase(
         "gather",
         "Baskets",
-        baskets ? "Learned" : price(25 + era() * 12, "wood"),
+        baskets ? "Learned" : price( basketPrice(), "wood"),
         "Carry 4 more per trip",
         baskets
           ? null
           : () => {
-              if (cost(0, 25 + era() * 12)) {
+              if (cost(0,  basketPrice())) {
                 baskets = true;
                 menu();
                 say("All gatherers carry 4 more per trip");
@@ -3191,21 +3181,21 @@ function menu() {
         action(
           "unit" + stage + "1",
           "Ranger",
-          "45 food",
+          price(prices[4]),
           "Ranged attacker",
           () => hire(4),
         );
         action(
           "unit" + stage + "3",
           "Mender",
-          "50 food",
+          price(prices[5]),
           "Heal nearby units",
           () => hire(5),
         );
         action(
           "unit" + stage + "2",
           roles(era(), heroes[era()])[6],
-          "70 food",
+          price(prices[6]),
           talents[era()],
           () => hire(6),
         );
@@ -3213,12 +3203,12 @@ function menu() {
       purchase(
         "training",
         "Training",
-        training ? "Learned" : price(30 + era() * 12, "wood"),
+        training ? "Learned" : price( trainingPrice(), "wood"),
         "Increase attack by 25%",
         training
           ? null
           : () => {
-              if (cost(0, 30 + era() * 12)) {
+              if (cost(0,  trainingPrice())) {
                 training = true;
                 menu();
                 say("Tribe attack increased by 25%");
@@ -3362,7 +3352,7 @@ function menu() {
     purchase(
       unit(1),
       "Arm",
-      price(workers.filter((u) => !u.down).length * 10),
+      price(workers.filter((u) => !u.down).length * armPrice),
       "Turn selected workers into guards",
       () => convert(0, 1),
     );
@@ -3921,6 +3911,7 @@ function hud() {
                       ? "Moving"
                       : "Awaiting orders";
   html("#portrait", picture(portrait));
+  document.body.classList.toggle("unselected", !building && !sel.length);
   html(
     "#details",
     `<div class="bar"><div style="width:${fraction * 100}%"></div></div>${building ? Math.floor(100 * fraction) + "%" : u ? total + " / " + sel.length * 100 + " HP" : ""}<div class="state">${status}</div>`,
@@ -4343,21 +4334,21 @@ function idle() {
 function guidance() {
   if (!era() && !tech) {
     if (pending())
-      return "Workers raise the scaffold. Right-click it with more workers to speed construction.";
-    if (wood < 40)
-      return "Your monkeys are selected. Click a palm to gather wood. They carry it back to the fire.";
-    return "Choose Build below, then click clear grass near camp. The green ring marks a valid spot.";
+      return "Right-click the scaffold to add builders.";
+    if (wood < houseCost())
+      return "Click palms to gather wood. Click bushes for food.";
+    return "Choose Build, then click clear grass near camp.";
   }
   if (!era() && !learned(6))
-    return "Click Flint above to locate it. Click its crystals to gather. Research Knotted rope in Skills.";
+    return "Gather Flint, then research Knotted rope.";
   if (!run.port && !complete())
-    return "Click your objective, then the shipyard order. Send workers to the jetty.";
+    return "Send workers to the shipyard.";
   if (complete() && requiredPorts() >= 3) return objective();
   if (!run.port)
-    return "Open the Globe and choose another port. Recruit guards at the green lodge before sailing.";
+    return "Recruit guards, then sail from the Globe.";
   if (!hasMill(1))
-    return "Place a Research hall from Industry. Queue insight for advanced skills.";
-  return instructions[mission()] + " " + objective();
+    return "Build a Research hall in Industry.";
+  return objective();
 }
 function outpostId(i) {
   return i === 5 ? 25 + era() : era() * 5 + i;
