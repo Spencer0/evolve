@@ -1,6 +1,13 @@
 document.querySelector("#begin").click();
 // Runs inside the dev module via tests/play.cjs. Only normal game orders,
 // purchases and travel are used. Turn off rendering and advance in 0.2s ticks.
+const said = [];
+const announce = say;
+say = (m, ...rest) => {
+  said.push(m);
+  if (said.length > 4) said.shift();
+  return announce(m, ...rest);
+};
 function check(ok, msg) {
   if (!ok)
     throw new Error(
@@ -10,7 +17,9 @@ function check(ok, msg) {
         " " +
         JSON.stringify(bags()) +
         " " +
-        run.elapsed,
+        run.elapsed +
+        " said: " +
+        said.join(" | "),
     );
 }
 function tickFor(seconds) {
@@ -52,19 +61,41 @@ function assign(res, team) {
           )
           .sort((a, b) => a.p.length() - b.p.length())[0]
       : field.find((n) => specialty(n) && n.index === res - 2);
+  if (!source && res === 1) {
+    // Island stripped: replant with seeds/survey tokens and wait for growth.
+    for (let j = 0; j < 400 && seeds; j++) {
+      const a = j * 2.4;
+      const r = 11 + (j % 10);
+      replant(point(Math.sin(a) * r, Math.cos(a) * r));
+    }
+    const growing = () =>
+      nodes.some((n) => n.type === "wood" && !n.fall && !(n.growth < 1));
+    if (!growing()) until(growing, "regrowth", 200);
+    return assign(res, team);
+  }
   check(source, "resource " + res);
   order(source, team);
 }
 function supply(fee) {
   if (!shortfall(fee)) return;
-  let team = workers().filter((u) => u.shift == null);
-  for (let i = 0; i < 5; i++) {
-    if (fee[i] <= bags()[i]) continue;
-    let available = team.splice(0, 3);
-    check(available.length, "Insufficient workforce");
-    assign(i, available);
-  }
-  until(() => !shortfall(fee), "supply " + fee);
+  const send = () => {
+    const short = [0, 1, 2, 3, 4].filter((i) => fee[i] > bags()[i]);
+    const team = workers().filter(
+      (u) =>
+        u.shift == null &&
+        !u.load &&
+        !(u.task && short.some((r) => r === (u.task.type === "wood" ? 1 : u.task.type === "food" ? 0 : u.task.index + 2))),
+    );
+    short.forEach((r, k) =>
+      assign(r, team.filter((_, j) => j % short.length === k)),
+    );
+  };
+  check(workers().some((u) => u.shift == null), "Insufficient workforce");
+  send();
+  until(() => {
+    send();
+    return !shortfall(fee);
+  }, "supply " + fee, 900);
 }
 function learn(i) {
   if (learned(i)) return;
@@ -120,18 +151,19 @@ function develop() {
     }
     assign(0, workers());
     check(population() >= 18, "Housing limit");
-    while (units.length < 13) {
-      until(() => food >= 15, "worker cost");
-      hire(0);
-    }
+    const recruit = (k, msg) => {
+      const n = units.length;
+      until(() => food >= prices[k], msg);
+      hire(k);
+      check(units.length > n, "hire " + k);
+    };
+    while (units.length < 13) recruit(0, "worker cost");
     assign(0, workers());
-    while (units.length < 18) {
-      until(() => food >= 50, "guard cost");
-      hire(units.length === 17 ? 5 : units.length === 16 ? 4 : 1);
-    }
+    while (units.length < 18)
+      recruit(units.length === 17 ? 5 : units.length === 16 ? 4 : 1, "guard cost");
   }
   if (!era()) {
-    supply([0, 85, 0, 0, 0]);
+    supply([0, facilities[1][2], 0, 0, 0]);
     select(workers().slice(0, 3));
     build(point(0, -6), false, 1);
     until(() => hasMill(1), "research hall");
@@ -143,11 +175,11 @@ function develop() {
       .click();
     atlas.close();
   } else {
-    supply([0, 25, 0, 0, 0]);
+    supply([0, basketPrice(), 0, 0, 0]);
     select([], camp);
     document.querySelector('[data-command="Baskets"]').click();
   }
-  supply([0, 55 + era() * 25, 0, 0, 0]);
+  supply([0, millRankPrice(), 0, 0, 0]);
   showHall();
   document.querySelector("#millRank").click();
   atlas.close();
@@ -156,13 +188,16 @@ function develop() {
   learn(6);
 }
 function runMission() {
+  const total = () =>
+    [0, 1, 2, 3, 4].map((k) => jobs.reduce((n, t) => n + t.fee[k], 0));
+  if (["grid", "light"].includes(mission())) supply(total());
   if (mission() === "sync") {
-    supply([0, 1, 2, 3, 4].map((k) => jobs.reduce((n, t) => n + t.fee[k], 0)));
+    supply(total());
     for (let i = 0; i < 3; i++)
       order(jobs[i], workers().slice(3 * i, 3 * i + 3));
     until(() => jobs.every((j) => j.done), "synchronize");
   } else
-    for (const t of jobs) {
+    for (const t of [...jobs].sort((a, b) => a.index - b.index)) {
       supply(t.fee);
       let crew = workers()
         .filter((u) => u.shift == null)

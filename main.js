@@ -1244,13 +1244,13 @@ function fieldTick(dt) {
       jobs[t.index - 1].done &&
       !data.paid[t.index]
     ) {
-      data.light = (data.light ?? 80) - dt;
+      data.light = (data.light ?? 120) - dt;
       if (data.light <= 0) {
         let prev = jobs[t.index - 1];
         prev.done = data.home[t.index - 1] = false;
         prev.progress = data.progress[t.index - 1] = 0;
         prev.marker.material.color.setHex(0xffd37b);
-        data.light = 80;
+        data.light = 120;
         say("Beacon faded • Relight " + prev.label);
       }
     }
@@ -1426,7 +1426,7 @@ function objective() {
   if (!run.port && !complete() && !learned(6))
     return "Research " + skills(era())[6].name;
   if (!hasMill(1) && run.done.includes(0))
-    return "Industry • Build a Research hall";
+    return "Build a Research hall";
   const task = jobs.find((t) => !t.done);
   if (task) {
     if (task.progress >= 1)
@@ -2519,6 +2519,19 @@ function step(u, dt) {
       u.wait += dt;
       if (t.empty > 0) {
         u.wait = 0;
+        // Move on to the nearest ready node of the same kind instead of idling.
+        const next = (specialty(t) ? field : nodes)
+          .filter(
+            (n) =>
+              n !== t &&
+              n.type === t.type &&
+              (!specialty(t) || n.index === t.index) &&
+              !(n.empty > 0) &&
+              !n.fall &&
+              !(n.growth < 1),
+          )
+          .sort((a, b) => dist(a.p, u.p) - dist(b.p, u.p))[0];
+        if (next) u.task = next;
         return;
       }
       if (
@@ -2742,6 +2755,7 @@ function build(p, restoring = false, facility = blueprint) {
       return;
     if (!sel.some((u) => !u.kind && !u.down))
       return say("Select an available worker");
+    buildMenu = false;
 
     if (!clearPlot(p)) return say("Choose open ground 5–11 steps from camp");
     if (!cost(0, facility == null ? houseCost() : facilities[facility][2]))
@@ -2909,9 +2923,23 @@ function cancelMode() {
   cursor.visible = false;
   $("footer .active")?.classList.remove("active");
 }
+// Workers open a list of structures from Build; it closes on any new selection.
+let buildMenu = false;
+const facilityRoles = [
+  "Meals and buffs",
+  "Insight for skills",
+  "Weapons and armor",
+  "Alloys and silk",
+  "Rare cultures",
+];
+function openBuildList() {
+  buildMenu = true;
+  menu();
+}
 function select(next, site = null) {
   sound("select");
   cancelMode();
+  buildMenu = false;
   building = site;
   sel = next;
   menu();
@@ -2952,7 +2980,8 @@ function describe(icon, title, label, fallback, paid, locked) {
     Guard: [prices[1]],
     Training: [0,  trainingPrice()],
     Baskets: [0,  basketPrice()],
-    Build: [0, houseCost()],
+    [houses[era()]]: [0, houseCost()],
+    ...Object.fromEntries(facilities.map((f) => [f[0], [0, f[2]]])),
     Arm: [sel.filter((u) => !u.kind && !u.down).length * armPrice],
     Plant: [0, 0, 1],
     Prospect: [0, 0, 1],
@@ -2996,7 +3025,7 @@ function describe(icon, title, label, fallback, paid, locked) {
           "All gatherers carry 4 more supplies per trip. Lasts through evolution.",
         Training:
           "Increases damage for every tribe member by 25%, including future recruits.",
-        Build: `Place the ${houses[era()]} on clear ground 5–11 steps from camp. One worker takes 12 seconds. More builders finish faster.`,
+        Build: "Choose a structure to place.",
         Plant: `Use a seed to grow a new deposit outside camp. Yields 48 ${resources[era()][1]} after 50 seconds.`,
         Gather: `Choose ${fallback}. Gatherers deliver supplies to camp and repeat automatically.`,
         Arm: "Train selected workers as guards. Disarm for free.",
@@ -3125,10 +3154,18 @@ function menu() {
   }
   if (building?.facility != null) {
     const i = building.facility;
-    purchase(facilities[i][4], "Manage", "Industry", millStatus(i), () => {
+    purchase(facilities[i][4], "Production", "Recipes", millStatus(i), () => {
       selectedMill = i;
       openPanel("Industry");
     });
+    if (i === 1)
+      purchase("compass", "Skills", "Research", "Research tree", () =>
+        openPanel("Skills"),
+      );
+    if (i === 2)
+      purchase("training", "Gear", "Equip", "Equip your tribe", () =>
+        openPanel("Gear"),
+      );
     action(unit(0), "Staff", "Assign", "Send one available worker", () => {
       assignShift(i);
       say(assigned(i).length + " assigned");
@@ -3218,9 +3255,20 @@ function menu() {
     } else if (building.name === houses[era()] && tech > era()) {
       recruit(2);
       recruit(3);
+      purchase("compass", "Skills", "Research", "Research tree", () =>
+        openPanel("Skills"),
+      );
     } else {
       recruit(0);
       recruit(1);
+    }
+    if (building === camp) {
+      action("compass", "Voyage", "Globe", "Chart a voyage", () =>
+        openPanel("Globe"),
+      );
+      action("flag", "Journal", "Orders", "Field orders and log", () =>
+        openPanel("Journal"),
+      );
     }
     action(
       "flag",
@@ -3261,6 +3309,49 @@ function menu() {
       select(units.filter((u) => !u.kind)),
     );
     action(unit(1), "Tribe", "Q", "Select all units", () => select([...units]));
+    return;
+  }
+  if (buildMenu && sel.some((u) => !u.kind && !u.down)) {
+    const houseBuilt = tech > era();
+    const blocked = () =>
+      pending()
+        ? "Finish " + pending().name + " first"
+        : !houseBuilt
+          ? "Build the " + houses[era()] + " first"
+          : "";
+    const plan = (i) => () => {
+      if (i != null && blocked()) return say(blocked());
+      if (pending()) return say(blocked());
+      mode = "Build";
+      blueprint = i;
+      say(
+        "Place the " +
+          (i == null ? houses[era()] : millName(i)) +
+          " on open grass near camp",
+      );
+    };
+    purchase(
+      "house" + (stage + planet),
+      houses[era()],
+      houseBuilt ? "Built" : price(houseCost(), "wood"),
+      "Heroes and research",
+      houseBuilt ? null : plan(null),
+    );
+    facilities.forEach(([name, age, price_, , icon], i) => {
+      if (age > era()) return;
+      const done = hasMill(i) || !!millSite(i);
+      purchase(
+        icon,
+        name,
+        done ? "Built" : price(price_, "wood"),
+        facilityRoles[i],
+        done ? null : plan(i),
+      );
+    });
+    action("stop", "Back", "Esc", "Return to orders", () => {
+      buildMenu = false;
+      menu();
+    });
     return;
   }
   if (sel.some(hero)) {
@@ -3315,22 +3406,13 @@ function menu() {
       "Resume construction",
       () => order(pending()),
     );
-  else if (workers.length && tech > era())
-    purchase("house0", "Industry", "Build", "Production buildings", () =>
-      openPanel("Industry"),
-    );
   else if (workers.length)
     purchase(
       "house" + (stage + planet),
       "Build",
-      tech > stage + planet ? "Built" : price(houseCost(), "wood"),
-      houses[stage + planet],
-      tech > stage + planet
-        ? null
-        : target(
-            "Build",
-            "Place the " + houses[stage + planet] + " on open ground near camp",
-          ),
+      "Structures",
+      "Choose a structure to place",
+      openBuildList,
     );
   if (workers.length && (tech || seeds))
     purchase(
@@ -3713,7 +3795,7 @@ const ui = menus({
     data.nextRaid = 115;
     data.escorts = [];
     data.triggered = [];
-    data.light = 80;
+    data.light = 120;
     if (run.port === 5 && !data.elite)
       data.found = data.found?.filter((i) => i !== 3);
     if (!complete()) {
@@ -3799,7 +3881,10 @@ onkeydown = (e) => {
   keys[k] = 1;
   if (k === "escape") {
     if (mode) cancelMode();
-    else select([]);
+    else if (buildMenu) {
+      buildMenu = false;
+      menu();
+    } else select([]);
   }
   if (k === binding("Tribe")) select([...units]);
   if (k === binding("Idle"))
@@ -4156,8 +4241,9 @@ $("#quest").onclick = () => {
   if ((era() && run.legacy?.[era() - 1] == null) || (!run.port && !learned(6)))
     return openPanel("Skills");
   if (!hasMill(1) && run.done.includes(0)) {
-    selectedMill = 1;
-    return openPanel("Industry");
+    select(units.filter((u) => !u.kind && !u.down && u.shift == null));
+    openBuildList();
+    return;
   }
   if (!complete()) return openPanel("Journal");
   const next = progressionHint();
@@ -4347,7 +4433,7 @@ function guidance() {
   if (!run.port)
     return "Recruit guards, then sail from the Globe.";
   if (!hasMill(1))
-    return "Build a Research hall in Industry.";
+    return "Select workers, then Build › Research hall.";
   return objective();
 }
 function outpostId(i) {

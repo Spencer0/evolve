@@ -217,6 +217,19 @@ header > * {
   pointer-events: none;
 }
 
+/* Management screens open from the buildings that own them (camp: Globe and
+   Journal, chapter structure and hall: Skills, workshops: production, rune
+   forge: Gear). The dock only keeps the age ability; keys M, T and J still
+   work. Inside a screen there are no tabs, only the close button. */
+#navigation [data-page],
+#atlas .tabs [data-page] {
+  display: none !important;
+}
+#atlas .tabs {
+  justify-content: flex-end;
+  background: none;
+  margin-bottom: -8px;
+}
 /* Menu dock: large labelled tiles, shown as each system unlocks */
 #navigation {
   position: absolute;
