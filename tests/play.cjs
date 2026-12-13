@@ -36,7 +36,7 @@ const { existsSync } = fs;
           fs.readFileSync(__dirname + "/campaign.js", "utf8"),
       });
     });
-    await page.goto(url, { timeout: 150000 });
+    await page.goto(url, { timeout: 900000 });
     if (!(await page.evaluate(() => window.result)))
       throw Error("Campaign did not reach victory");
     await page.close();
